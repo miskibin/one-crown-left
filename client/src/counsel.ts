@@ -52,11 +52,11 @@ export function recruitmentHint(s: Snapshot) {
 }
 
 /** How long somebody may walk past an idea before the advisor turns to the next one, and for how long he then keeps quiet about it. Seconds of the match. */
-export const PATIENCE = { shown: 60, quiet: 240 };
+export const PATIENCE = { shown: 60, quiet: 240, /** Advice never changes faster than this while it still holds. */ steady: 15 };
 /** Never more than this is asked for before the town can feed it: how many soldiers a young town should have by now. */
 const guard = (time: number) => Math.min(12, Math.floor(time / 40));
 /** From this share of the time on the road a workshop counts as badly placed. */
-const TREK = 55;
+const TREK = 55, /** A woodcutter always walks a lot, from tree to tree. */ STROLL = 68;
 
 /**
  * What a stronghold could do next, the best first. An idea follows from what happens in the town: who walks far, what piles up, and what a workshop waits for.
@@ -88,7 +88,7 @@ export function ideas(s: Snapshot, friend: (side: Side) => boolean, foe: P): Adv
   if (has('wall') && !has('gate') && closed(home, own)) say(build('gate', tr('Wstaw bramę (J)')));
   if (!has('barracks')) say(build('barracks', tr('Postaw koszary (U)')));
   if (mine < 1 && near && idle.length && !taking) say({ icon: 'flag', text: tr('Zajmij wioskę'), at: near, pick: idle });
-  if (s.people >= s.limit - 1 && !packed && !rising('cottage') && has('cottage') < S.max.cottage) say(build('cottage', tr('Postaw chatę dla ludzi (I)'), home, tr('Wszystkie {n} miejsc jest zajętych.', { n: s.limit })));
+  if (s.people >= s.limit - 1 && !packed && !rising('cottage') && has('cottage') < S.max.cottage) say(build('cottage', tr('Postaw chatę dla ludzi (I)'), home, tr('Wszystkie miejsca są zajęte: {n}.', { n: s.limit })));
 
   const force = troops.length + queued();
   /** Which soldier can be hired, or what stands in the way of the cheapest one. */
@@ -100,7 +100,7 @@ export function ideas(s: Snapshot, friend: (side: Side) => boolean, foe: P): Adv
   // Rivals on the way matter more than another workshop.
   const army = s.foes.filter((f) => SOLDIERS.includes(f.role ?? '') && !friend(f.side) && dist(f, home) < 135);
   if (army.length > 2 && force < army.length + 3) {
-    say(hire('knight', tr('Najmij obrońców'), ANY, tr('Wrogie wojsko jest {n} m od zamku.', { n: Math.round(Math.min(...army.map((f) => dist(f, home))) / 5) * 5 })));
+    say({ ...hire('knight', tr('Najmij obrońców'), ANY, tr('Wrogie wojsko jest {n} m od zamku.', { n: Math.round(Math.min(...army.map((f) => dist(f, home))) / 5) * 5 })), hot: true });
     if (ready('tower').length < 2 && rich('tower')) say(build('tower', tr('Postaw basztę (B)'), home, tr('Wrogie wojsko jest blisko. Łucznicy z baszty strzelają sami.')));
   }
   if (has('farm') < 2) say(build('farm', tr('Postaw drugą farmę (O)')));
@@ -128,7 +128,7 @@ export function ideas(s: Snapshot, friend: (side: Side) => boolean, foe: P): Adv
   const felled = new Map(s.forests), wood = store('wood') ?? home;
   const grove = FORESTS.filter((_, i) => (felled.get(i) ?? 0) < CFG.trees * 0.6).sort((a, b) => dist(a, wood) + dist(a, home) * 0.5 - dist(b, wood) - dist(b, home) * 0.5)[0];
   const bare = ready('hut').find((t) => t.lack); if (bare && room('hut') && grove) say(build('hut', tr('Postaw chatę drwala bliżej drzew (L)'), grove, tr('Drwal nie ma już czego ścinać.')));
-  const tired = own.filter((t) => isShop(t.kind) && t.built >= 1 && !t.paused && !t.lack && !t.full && t.crew?.[0] === t.crew?.[1] && (t.shift?.seconds ?? 0) >= 30 && t.shift!.travel >= TREK).sort((a, b) => b.shift!.travel - a.shift!.travel);
+  const tired = own.filter((t) => isShop(t.kind) && t.built >= 1 && !t.paused && !t.lack && !t.full && t.crew?.[0] === t.crew?.[1] && (t.shift?.seconds ?? 0) >= 30 && t.shift!.travel >= (t.kind === 'hut' ? STROLL : TREK)).sort((a, b) => b.shift!.travel - a.shift!.travel);
   let taken: ReturnType<typeof overbuilt> | undefined; const roads = s.roads ?? [], limit = S.logistics.roads;
   /** A road between a place and the house its goods go to, unless there is one already. */
   const link = (from: P, good: Goods, text: string, reason: string) => {
@@ -186,7 +186,7 @@ export class Patience {
   private key = (a: Advice) => a.icon + a.text.replace(/\d+/g, '');
   pick(all: readonly Advice[], time: number): Advice {
     if (time < this.since) { this.quiet.clear(); this.last = ''; }
-    const live = all.filter((a) => a.urgent || KEEP.has(a.icon) || (this.quiet.get(this.key(a)) ?? -1) <= time), best = live[0] ?? all[all.length - 1], key = this.key(best);
+    const live = all.filter((a) => a.urgent || KEEP.has(a.icon) || (this.quiet.get(this.key(a)) ?? -1) <= time), held = live.find((a) => this.key(a) === this.last), top = live[0] ?? all[all.length - 1], best = held && !top.urgent && !top.hot && time - this.since < PATIENCE.steady ? held : top, key = this.key(best);
     if (key !== this.last) { this.last = key; this.since = time; }
     // Whoever cannot afford it yet is not ignoring anybody, so he gets more time.
     else if (time - this.since > PATIENCE.shown * (best.short ? 3 : 1) && live.length > 1) this.quiet.set(key, time + PATIENCE.quiet);

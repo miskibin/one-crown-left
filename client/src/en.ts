@@ -655,7 +655,7 @@ export const EN: Record<string, string> = {
   'Cel: pokonaj władcę przed zmrokiem. Masz {time}.': 'Goal: defeat the ruler before nightfall. You have {time}.',
   'Cel: {n} złota w skarbcach drużyny.': 'Goal: {n} gold in the treasuries of your team.',
   'Cel: {n} uderzeń dzwonu.': 'Goal: {n} strokes of the bell.',
-  'Wszystkie {n} miejsc jest zajętych.': "All {n} places are taken.",
+  'Wszystkie miejsca są zajęte: {n}.': "All places are taken: {n}.",
   'Najmij obrońców': "Hire defenders",
   'Wrogie wojsko jest {n} m od zamku.': "An enemy army is {n} m from the castle.",
   'Wrogie wojsko jest blisko. Łucznicy z baszty strzelają sami.': "An enemy army is close. Archers in a tower shoot on their own.",
