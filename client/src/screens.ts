@@ -9,7 +9,7 @@ import { APP, site } from './home.ts';
 import { LANG, tr, type Lang } from './lang.ts';
 import { ledger } from './ledger.ts';
 import { ICON } from './icons.ts';
-import { face, journey, placeOf, reached } from './journey.ts';
+import { face, gradeOf, journey, placeOf, reached } from './journey.ts';
 import { TRAIL, type Grade, type Trek } from '../../shared/trail.ts';
 import { drawValley } from './minimap.ts';
 import { EXTRAS, HAIRS, SKINS, TRIMS } from './skins.ts';
@@ -107,7 +107,7 @@ export class Screens {
   private async peek() { try { this.latest = (await readSaves()).sort((a, b) => b.date - a.date)[0] ?? null; } catch { this.latest = null; } }
   menu(invite: string | null, note = '') {
     const again = () => this.menu(invite), big = (label: string, about: string, on: () => void, cls = '') => el('button', { type: 'button', class: `btn big ${cls}`, onclick: on }, el('b', {}, label), el('span', {}, about)), small = (label: string, on: () => void) => el('button', { type: 'button', class: 'plainly', onclick: on }, label);
-    const save = this.latest, n = reached(this.p.grade), done = n >= TRAIL.length, trek = save?.data.trek, main = SOLO || !invite;
+    const save = this.latest, n = reached(), done = n >= TRAIL.length, trek = save?.data.trek, main = SOLO || !invite;
     this.show('menu', 'left', el('div', { class: 'hero' }, el('h1', {}, 'One Crown Left'), el('p', { class: 'lead' }, tr('Zbuduj twierdzę, wykarm ludzi i strąć sąsiadów z ich zamków.')), note ? el('p', { class: 'warnline', role: 'alert' }, note) : null,
       main ? null : el('div', { class: 'guest' }, this.nameField(), btn(tr('Dołącz do gry'), () => this.a.join(invite!), 'main')),
       el('nav', {}, big(tr('Szlak potyczek'), done ? tr('Szlak ukończony') : tr('Rozdział {c}, potyczka {i} z {n}', { c: ['I', 'II'][placeOf(n).chapter], i: placeOf(n).at + 1, n: placeOf(n).of }), () => this.trail(again), main ? 'main' : ''),
@@ -121,7 +121,7 @@ export class Screens {
   /** The road of skirmishes, at the first place that is still to be won. */
   trail(back: () => void, at?: Trek) {
     this.a.icons();
-    this.show('trail', 'mid', journey(at ?? { grade: this.p.grade, stage: reached(this.p.grade) }, (m) => this.view(m), (t) => { this.p.grade = t.grade; this.a.prefs(this.p); this.a.trek(t); }, back));
+    this.show('trail', 'mid', journey(at ?? { grade: gradeOf(reached()), stage: reached() }, (m) => this.view(m), (t) => { this.p.grade = t.grade; this.a.prefs(this.p); this.a.trek(t); }, back));
   }
   /** A table for people: a name first, then the link. */
   private friends(back: () => void) {
@@ -260,9 +260,9 @@ export class Screens {
   }
   /** After a skirmish of the trail: the last word of the lord, and the way on. */
   private verdict(trek: Trek, won: boolean) {
-    const q = TRAIL[trek.stage], lord = q.foes[q.foes.length - 1].lord, last = trek.stage === TRAIL.length - 1, trail = (stage: number) => { const t = { ...trek, stage }; this.a.quit(); this.trail(() => this.menu(null), t); };
+    const q = TRAIL[trek.stage], lord = q.foes[q.foes.length - 1].lord, last = trek.stage === TRAIL.length - 1, trail = (stage: number) => { const t = { stage, grade: stage === trek.stage ? trek.grade : gradeOf(stage) }; this.a.quit(); this.trail(() => this.menu(null), t); };
     return el('div', { class: 'verdict' }, face(lord), el('blockquote', {}, `„${won ? T.TRAIL_TEXT[q.id as keyof typeof T.TRAIL_TEXT][3] : T.LORDS[lord].lines.win[0]}”`, el('cite', {}, won && last ? tr('Wszystkie dwory w okolicy są twoje. Możesz spróbować na wyższym poziomie.') : T.LORDS[lord].name)),
-      el('div', { class: 'row' }, btn(tr('Wróć na szlak'), () => trail(won && !last ? trek.stage + 1 : trek.stage)), won && !last ? btn(tr('Następna potyczka'), () => this.a.trek({ ...trek, stage: trek.stage + 1 }), 'main') : btn(won ? tr('Zagraj jeszcze raz') : tr('Spróbuj ponownie'), () => this.a.trek(trek), won ? '' : 'main')));
+      el('div', { class: 'row' }, btn(tr('Wróć na szlak'), () => trail(won && !last ? trek.stage + 1 : trek.stage)), won && !last ? btn(tr('Następna potyczka'), () => this.a.trek({ stage: trek.stage + 1, grade: gradeOf(trek.stage + 1) }), 'main') : btn(won ? tr('Zagraj jeszcze raz') : tr('Spróbuj ponownie'), () => this.a.trek(trek), won ? '' : 'main')));
   }
   /** Updates the end screen when someone asks for a rematch. */
   rematch(m: Extract<ServerMsg, { m: 'room' }>) {
