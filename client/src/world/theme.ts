@@ -27,6 +27,13 @@ const BRIGHT: Record<Biome, Partial<Land>> = {
 };
 /** Some lands have a palette of their own, so that no two of them look alike. */
 const OWN: Partial<Record<MapId, Partial<Record<Biome, Partial<Land>>>>> = {
+  // Black basalt and ash, with fresh green where the soil is old, burnt grass in between and a garden by the warm springs.
+  ember: {
+    heath: { ground: '#554c50', spots: ['92,80,82', '64,54,60'], tuft: '#8b6a62', tufts: 0.45, trees: [1, 0, 1], clumps: 0.35, bush: '#7c3b34', rock: '#6d6266', cliff: '#9a8a8c', flowers: ['#ff8a4a', '#e0503a'] },
+    autumn: { ground: '#9a7a4a', spots: ['176,132,70', '118,92,66'], tuft: '#cf9a48', trees: [6, 9, 17, 0], clumps: 0.9, bush: '#a8552c', rock: '#85777a', cliff: '#b09a98', flowers: ['#f6a35c', '#e8685a'] },
+    meadow: { ground: '#5a8a4a', spots: ['126,160,80', '60,110,66'], tuft: '#86a852', trees: [3, 4, 0, 8], bush: '#6f9a4a', rock: '#8a7e80', flowers: ['#ffe9a8', '#f08a5a', '#fff3e0'] },
+    blossom: { ground: '#6f9a6a', spots: ['150,186,140', '86,138,110'], tuft: '#9cc08a', trees: [10, 11, 8], clumps: 1.1, bush: '#d986b4', rock: '#e8dcc8', flowers: ['#f3b6d2', '#fff3e0', '#b9e0ff'] },
+  },
   bells: {
     meadow: { ground: '#759358', spots: ['157,168,89', '80,125,94'], trees: [8, 3, 9, 0], bush: '#8fa449', tuft: '#b5b761', flowers: ['#ffedbc', '#ef965a', '#fdfbf1'] },
     heath: { ground: '#737d73', spots: ['137,105,143', '85,110,95'], trees: [1, 18, 8, 0], tuft: '#ab91b1', bush: '#99609a', cliff: '#d3d5e0', flowers: ['#f3d9ff', '#b08add'] },

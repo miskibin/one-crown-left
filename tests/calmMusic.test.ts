@@ -7,7 +7,7 @@ const yes = () => 0, no = () => 0.9;
 
 test('river is in the ordinary Siege rotation; autumn only on maps with autumn land', () => {
   const music = new CalmRotation();
-  for (const map of ['realm', 'cherry', 'bells', 'pass', 'wells'] as const) {
+  for (const map of ['realm', 'cherry', 'bells', 'pass', 'wells', 'ember'] as const) {
     useMap(map);
     const autumn = LANDS.some(l => l.b === 'autumn');
     const before = music.reset(true, autumn, 0, yes);

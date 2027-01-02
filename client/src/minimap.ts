@@ -1,4 +1,4 @@
-import { MAP, mound, crag, OPEN, ISLE, ORES, ROCKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
+import { CONE, fiery, MAP, mound, crag, OPEN, ISLE, ORES, ROCKS, CASTLES, FORESTS, H, HAMLETS, HOUSES, ROADS, FIELDS, VILLAGE_R, W, bank, biomeAt, onBridge } from '../../shared/map.ts';
 
 import { WORN } from './world/geo.ts';
 import { LAND } from './world/theme.ts';
@@ -20,7 +20,7 @@ function drawOpen(x: Pen, X: (v: number) => number, Z: (v: number) => number, k:
   const c = x.canvas, S = 4, tone = new Map<string, string>();
   const calm = (hex: string) => { let t = tone.get(hex); if (!t) { const n = parseInt(hex.slice(1), 16), mix = [n >> 16, (n >> 8) & 255, n & 255].map((v, i) => Math.round(v * 0.5 + [158, 158, 122][i] * 0.5)); tone.set(hex, (t = `rgb(${mix})`)); } return t; };
   for (let j = 0; j < H / S; j++) for (let i = 0; i < W / S; i++) { x.fillStyle = calm(LAND[biomeAt({ x: (i + 0.5) * S - W / 2, z: (j + 0.5) * S - H / 2 })].ground); x.fillRect(i * S * k, j * S * k, S * k + 1, S * k + 1); }
-  if (MAP === 'eagles' || MAP === 'bells') {
+  if (MAP === 'eagles' || MAP === 'bells' || MAP === 'ember') {
     for(let z=-H/2;z<H/2;z+=2)for(let a=-W/2;a<W/2;a+=2){
       const p={x:a+1,z:z+1},h=mound(p);
       if(h<.2)continue;
@@ -44,14 +44,17 @@ function drawOpen(x: Pen, X: (v: number) => number, Z: (v: number) => number, k:
     });
     x.restore();
   }
+  if (MAP === 'ember') { x.fillStyle = '#3a2c2c'; x.beginPath(); x.arc(X(0), Z(0), (CONE.rim + 5) * k, 0, 7); x.fill(); x.fillStyle = '#ff9a2c'; x.beginPath(); x.arc(X(0), Z(0), (CONE.rim - 2) * k, 0, 7); x.fill(); }
   const s = Math.max(2.5, c.width / 75);
   for (const q of ROCKS) outlined(x, '#e4e5ea', '#5d6068', s * 0.35, () => { x.moveTo(X(q.x) - s, Z(q.z) + s * 0.7); x.lineTo(X(q.x), Z(q.z) - s * 0.8); x.lineTo(X(q.x) + s, Z(q.z) + s * 0.7); });
   // Iron is a rusty diamond, larger where there is much of it.
   for (const q of ORES) { const d = s * (q.rich ? 1.1 : 0.8); outlined(x, '#b4553a', '#4a2820', s * 0.35, () => { x.moveTo(X(q.x), Z(q.z) - d); x.lineTo(X(q.x) + d, Z(q.z)); x.lineTo(X(q.x), Z(q.z) + d); x.lineTo(X(q.x) - d, Z(q.z)); }); }
 }
+/** Lava, brighter in the middle of the stream. */
+const melt = (p: { x: number; z: number }) => { const d = Math.min(1, -bank(p) / 5); return [196 + 50 * d, 62 + 92 * d, 22 + 26 * d, 255]; };
 /** Pixel by pixel, so that banks and bridges are exactly where the rules have them. */
 function water(x: Pen, k: number) {
-  const c = x.canvas, img = x.getImageData(0, 0, c.width, c.height); for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const p = { x: i / k - W / 2, z: j / k - H / 2 }; if (bank(p) < 0) { const n = (j * c.width + i) * 4, b = onBridge(p); img.data.set(b ? [122, 88, 64, 255] : [66, 134, 172, 255], n); } } x.putImageData(img, 0, 0);
+  const c = x.canvas, img = x.getImageData(0, 0, c.width, c.height); for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) { const p = { x: i / k - W / 2, z: j / k - H / 2 }; if (bank(p) < 0) { const n = (j * c.width + i) * 4, b = onBridge(p); img.data.set(b ? (MAP === 'ember' ? [88, 74, 82, 255] : [122, 88, 64, 255]) : fiery(p) ? melt(p) : [66, 134, 172, 255], n); } } x.putImageData(img, 0, 0);
 }
 /** Paints the land without anybody on it, for the small map, the table and the end screen. */
 export function drawValley(c: HTMLCanvasElement, w: number) {

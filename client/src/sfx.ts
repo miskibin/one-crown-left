@@ -230,6 +230,8 @@ export class Sfx {
   crash(vol: number) { this.play('collapse', vol * 0.32); }
   // The low resonance of the drowned bell, distinct from the ship's warning.
   toll(vol: number) { this.ambient('hum', vol * .09, .72, 0); this.ambient('hum', vol * .049, .72, 0, 2); }
+  /** The volcano: lava hisses as it sets, and groans before it melts. */
+  breath(vol: number, sets: boolean) { this.ambient('roll', vol * 0.3, 0.62, 0.02); this.ambient(sets ? 'quench' : 'collapse', vol * 0.16, 0.7, 0.05, sets ? 0.25 : 0.1); }
   thunder() { this.ambient('roll', 0.3, 0.9 + Math.random() * 0.2, 0.05, 0.35); }
   saw(vol: number) { this.ambient('saw', vol * 0.055); }
   mow(vol: number) { this.ambient('mow', vol * 0.06); }

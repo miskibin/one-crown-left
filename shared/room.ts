@@ -181,8 +181,11 @@ export class Room {
   private maybeStart() {
     if (this.phase === 'play' || this.wait()) return;
     if (this.phase === 'end' && this.kind !== 'tutorial' && !this.trek) this.rounds++;
+    const land = this.chosen(this.seats.filter((s) => s.kind !== 'closed').length);
     // Allies sit in neighbouring corners.
-    const at = [0, 1, 2, 3].filter((i) => this.seats[i].kind !== 'closed').sort((a, b) => this.seats[a].team - this.seats[b].team || a - b), n = at.length, order = at.map((_, k) => at[(k + this.rounds) % n]);
+    const at = [0, 1, 2, 3].filter((i) => this.seats[i].kind !== 'closed').sort((a, b) => this.seats[a].team - this.seats[b].team || a - b), n = at.length, order = at.map((_, k) => at[(k + this.rounds) % n]), t = at.map((i) => this.seats[i].team);
+    // Across the lava of the volcano nobody is a neighbour: there a pair keeps one shore, and every round it has another corner or the other shore.
+    if (land === 'ember' && n === 4 && t[0] === t[1] && t[2] === t[3] && t[1] !== t[2]) { const swap = [0, 2, 1, 3][this.rounds % 4]; for (let k = 0; k < 4; k++) order[k] = at[k ^ swap]; }
     this.sideOf = [0, 1, 2, 3].map((i) => order.indexOf(i)); const taken = new Set<number>();
     // Two players never look alike: the later one at the table gets another colour.
     const skins = new Map(at.slice().sort((a, b) => Number(isBot(this.seats[a])) - Number(isBot(this.seats[b])) || a - b).map((i) => { let k = this.seats[i].look.skin; while (taken.has(k)) k = (k + 1) % 8; taken.add(k); return [i, k] as const; }));
@@ -196,9 +199,9 @@ export class Room {
       // The rival king passed the first village on his way to the island.
       for (let k = 0; k < 16; k++) { const t = k / 15; this.sim.traces.push({ x: -41.5 + 13 * t, z: -56 + 18.5 * t, a: 0.6, king: true, born: 260, side: 1, known: 0 }); }
     } else if (this.game === 'siege' && this.reckon === 'host' && this.kind === 'table') {
-      const seat = this.host, plan: Plan = { seed, map: this.chosen(levels.length), levels, teams, bots: this.botList(order), people: order.flatMap((i, side) => (isBot(this.seats[i]) ? [] : [side as Side])), mine: this.sideOf[seat] as Side };
+      const seat = this.host, plan: Plan = { seed, map: land, levels, teams, bots: this.botList(order), people: order.flatMap((i, side) => (isBot(this.seats[i]) ? [] : [side as Side])), mine: this.sideOf[seat] as Side };
       this.far = new Far(plan, seat, crypto.randomUUID(), this.now());
-    } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, this.chosen(levels.length)) : new Sim(seed, CFG.start, levels, teams);
+    } else this.sim = this.game === 'siege' ? new Siege(seed, CFG.siege.start, levels, teams, land) : new Sim(seed, CFG.start, levels, teams);
     if (this.trek) { const { mine, theirs } = TRAIL[this.trek.stage], g = this.trek.grade; teams.forEach((t, s) => Object.assign(this.sim!.stock[s], s === this.sideOf[0] ? mine?.[g] : t === teams[this.sideOf[0]] ? undefined : theirs?.[g]));
       if (this.sim instanceof Siege) this.sim.armistice = TRAIL[this.trek.stage].armistice?.[g] ?? 0;
       if (TRAIL[this.trek.stage].split && this.sim instanceof Siege) this.sim.banned = teams.map((t, s) => (s === this.sideOf[0] ? ['quarry'] : t === teams[this.sideOf[0]] ? ['shaft'] : [])); }

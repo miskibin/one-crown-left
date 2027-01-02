@@ -101,9 +101,12 @@ export function buildingPlan(side: Side, lord: Lord, kingdoms: number, skill: Sk
     out.push(wall(36, -16, 24, -16), wall(24, -16, 24, -24));
   }
 
-  // Secure the yard after the first bakery, before mines, traps and extra workshops.
-  const opening = out.splice(0, out.findIndex(p => p.kind === 'bakery') + 1);
-  return [...opening, ...out.filter(p => isWall(p.kind)), ...out.filter(p => !isWall(p.kind) && p.kind !== 'stone')];
+  // First a town that feeds an army: its beds, its second mill and oven, and the smithy. Then the yard is closed at one go, before traps and extra workshops.
+  // A curtain straight after the first bakery took all the timber for two minutes, and such a ruler had fewer soldiers than an ordinary one.
+  const opening = out.splice(0, out.findIndex(p => p.kind === 'bakery') + 1), few = new Map<string, number>();
+  const town = out.filter(p => { const most = CFG.bots.town[p.kind as 'farm'] ?? 0, n = few.get(p.kind) ?? opening.filter(q => q.kind === p.kind).length; if (n >= most) return false; few.set(p.kind, n + 1); return true; });
+  const rest = out.filter(p => !town.includes(p));
+  return [...opening, ...town, ...rest.filter(p => isWall(p.kind)), ...rest.filter(p => !isWall(p.kind) && p.kind !== 'stone')];
 }
 const FIGHT: Role[] = ['knight', 'templar', 'spear', 'rider', 'bomber'], FALLS = new Set<Role>([...FIGHT, 'archer']);
 
@@ -541,6 +544,19 @@ export class Warlord {
   }
 
   private reviewAt = 0;
+  /** Living friends of the team. */
+  private allies(s: Snapshot) { return s.out.flatMap((lost, q) => !lost && q !== this.side && this.ours(q as Side) ? [q as Side] : []); }
+  /** An ally's column on its way to the castle that comes next. Anybody can see it on his map. */
+  private joined(s: Snapshot) {
+    const goal = CASTLES[this.foe], c = CFG.bots.pair;
+    return this.allies(s).some(q => s.mates.filter(u => u.side === q && u.role && FALLS.has(u.role) && dist(u, goal) < dist(CASTLES[q], goal) * c.way).length >= c.column);
+  }
+  /** Rival soldiers under the castle of a friend, the closest to his keep first. */
+  private cry(s: Snapshot) {
+    const c = CFG.bots.pair, yard = CASTLES[this.side];
+    return this.allies(s).sort((a, b) => dist(CASTLES[a], yard) - dist(CASTLES[b], yard)).map(q => s.foes.filter(f => f.role && FALLS.has(f.role) && !f.high && this.foes.includes(f.side) && dist(f, CASTLES[q]) < c.alarm)
+      .sort((a, b) => dist(a, CASTLES[q]) - dist(b, CASTLES[q]))).find(l => l.length >= c.least);
+  }
   private chooseFront(s: Snapshot) {
     const live = this.foes.filter(q => !s.out[q]);
     // With friends only the castle still faces somebody: the first of them.
@@ -700,6 +716,18 @@ export class Warlord {
       }
     }
 
+    // Who lets a friend fall faces two armies alone. Whoever is not in front of the rival gates yet runs to help.
+    const cry = clever && !close.length && !(this.war?.on) ? this.cry(s) : undefined;
+    if (cry) {
+      const stay = new Set([...men].sort((a, b) => Number(b.guard) - Number(a.guard) || dist(a, yard) - dist(b, yard)).slice(0, Math.ceil(men.length * CFG.bots.pair.stay)).map(u => u.id));
+      const help = army.filter(u => !stay.has(u.id) && !u.high);
+      if (help.length >= CFG.bots.pair.least) {
+        this.war = null; this.scout = this.raid = this.goal = this.other = null;
+        this.send(s, help, out, { t: 'attack', ids: [], target: cry[0].id }, 3);
+        return out;
+      }
+    }
+
     // March when strong enough, go home when beaten.
     const broken = !easy && this.toll.reduce((n, q) => n + q.n, 0) >= C.fell, full = !easy && s.people >= s.limit - 2 && s.limit > 60;
     const many = way.crowd, slow = (easy ? 160 : 0) + this.calm, want = (broken || full ? C.part : 1) * (this.duo ? Math.min(easy ? Math.min(12, way.top) : way.top, way.base + (easy ? 1 : 0) + s.time / (easy ? Math.max(90, way.per) : way.per)) : Math.min(easy ? Math.min(12, many.top) : many.top, many.base + s.time / many.per)) + (clever && !broken && !full ? Math.min(3, this.failed) * CFG.bots.tactics.lesson : 0), ready = [...new Set([...men, ...spare])].filter((u) => u.hp > 0.6);
@@ -713,6 +741,9 @@ export class Warlord {
     const threshold = fieldGun ? Math.min(normal,CFG.bots.artillery.column) : normal;
     const joint=s.accords?.find(a=>a.terms.kind==='joint' && a.terms.target===this.foe);
     const coordinated=joint && s.time>=this.calm && !joint.marchIn && this.mobilised(s) && s.time>=this.rest;
+    // A friend is on his way there: half an army at the same gate is worth more than a whole one a minute later.
+    const along = clever && !this.war && s.time >= this.calm && ready.length >= Math.max(CFG.bots.pair.column, threshold * CFG.bots.pair.share) && this.joined(s);
+    if (along) this.war = { since: s.time, force: ready.length, on: 0, walls: 0 };
     if (!this.war && (awaitingAlly || joint?.marchIn)) { this.scout=this.raid=null; return out; }
     if (!this.war && (coordinated || (s.time > (this.duo ? way.first : many.first) + slow && (broken || s.time > this.rest) && ready.length >= threshold && (rams.length > 0 || fieldGun || (way.bare > 0 && s.time < way.bare + slow - this.calm) || s.time > 2400)))) this.war = { since: s.time, force: ready.length, on: 0, walls: 0, all: broken };
     if (this.war) {
@@ -1212,7 +1243,7 @@ export class Warlord {
         (preparing && !cost && need==='stone');
       const keep = spendReserve ? 0 : (cost?.gold ?? plan.reserve);
       if (need && gold >= c.prices[need][1] + keep) out.push({t:'trade',good:need,buy:true});
-      else if (st.wood > plan.wood && gold < plan.target) out.push({t:'trade',good:'wood',buy:false});
+      else if (st.wood > (this.level === 'hard' && s.castle < 1 ? plan.timberHard : plan.wood) && gold < plan.target) out.push({t:'trade',good:'wood',buy:false});
       // Rubble and spare swords feed nobody. With gold they become bread and timber.
       else if (!easy && gold < plan.target && (st.stone ?? 0) > plan.rubble) out.push({t:'trade',good:'stone',buy:false});
       else if (!easy && gold < plan.target && (st.arms ?? 0) > plan.spare) out.push({t:'trade',good:'arms',buy:false});
@@ -1268,9 +1299,11 @@ export class Warlord {
 
   private build(s: Snapshot, own: Snapshot['towers'], out: Order[]) {
     this.stores(s, own, out);
-    if (own.some((t) => t.built < 1 && !isWall(t.kind) && t.kind !== 'barn' && t.kind !== 'depot')) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
+    // A hard ruler with timber to spare raises two houses at a time.
+    const sites = own.filter((t) => t.built < 1 && !isWall(t.kind) && t.kind !== 'barn' && t.kind !== 'depot').length, T = CFG.bots.town;
+    if (sites && (this.level !== 'hard' || sites > 1 || s.time < T.second || s.stock.wood < T.crew)) return; if (s.time > this.again) { this.again = s.time + 90; this.tries.clear(); } const things: Thing[] = own.map((t) => ({ x: t.x, z: t.z, kind: t.kind, rot: t.rot })), cost = CFG.siege.cost;
     const skill = CFG.bots.skill[this.level], towers = own.filter((t) => t.kind === 'tower').length;
-    const urgent=this.level!=='easy' && bottleneck(s,own,this.lord);
+    const urgent=this.level!=='easy' && bottleneck(s,own,this.lord,this.level==='hard');
     const indices=this.plan.map((_,i)=>i);
     if(urgent) indices.sort((a,b)=>Number(this.plan[b].kind===urgent)-Number(this.plan[a].kind===urgent));
     for (const i of indices) {

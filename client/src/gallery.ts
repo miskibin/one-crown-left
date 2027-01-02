@@ -2,6 +2,8 @@ import { tr } from './lang.ts';
 import { abbey } from './world/hermitage.ts';
 import { boat } from './world/boats.ts';
 import { orchard, pasture, vineyard } from './world/countryside.ts';
+import { dragon } from './world/dragon.ts';
+import { hexagon, lavaBridge, poolMat, terraces } from './world/volcano.ts';
 import { lakeBridge } from './world/lakeBridge.ts';
 import { belfry } from './world/belfry.ts';
 import { cloister, sunkenCity, votive } from './world/sunken.ts';
@@ -184,7 +186,7 @@ const VIEWS: Record<string, () => [number, number, number]> = {
   ...Object.fromEntries(Object.entries({ pasture: ['cow', 'cowred', 'sheep', 'donkey'], woods: ['deer', 'fox', 'boar', 'ibex'], sands: ['camel', 'packcamel', 'meerkat'], small: ['rabbit', 'hare', 'hedgehog', 'turtle', 'frog', 'penguin'], birds2: ['stork', 'heron', 'goose', 'duck', 'crow', 'eagle'] }).map(([name, kinds]) => [name, (): [number, number, number] => { const small = name === 'small' || name === 'birds2'; row(kinds, small ? 1.7 : name === 'sands' ? 4.4 : 3.3, (k, x) => { const a = stroll(k); a.root.position.set(x, 0, 0); a.root.rotation.y = 1.15; const p = { root: a.root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root: a.root, update: a.update, hide: () => { crowd.people.delete(p); } }); }); return small ? [0.7, 12, 0.2] : name === 'sands' ? [1.7, 23, 0.16] : [1.1, 20, 0.16]; }])),
   henhouse: () => { [0, 1, 2].forEach((i) => { const { root } = henParts(i); root.position.set(i * 1.5 - 4.4, 0, 0); root.rotation.y = 1.1; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); [0, 1, 2, 3].forEach((i) => { const { root } = catParts(i); root.scale.setScalar(1.5); root.position.set(i * 1.7 + 0.2, 0, 0); root.rotation.y = 0.9; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => { crowd.people.delete(p); } }); }); return [0.6, 11, 0.2]; },
   tricks: () => { row([['stork', {}], ['stork', { act: 1.2 }], ['stork', { fly: true, trip: 1 }], ['heron', {}], ['heron', { act: 0.7 }], ['turtle', {}], ['turtle', { gape: 1 }], ['ibex', {}], ['cow', {}], ['cow', { down: 1 }], ['cowred', {}], ['donkey', {}], ['donkey', { act: 0.7 }], ['donkey', { act: 1.65 }], ['meerkat', {}], ['meerkat', { act: 2 }], ['eagle', {}], ['eagle', { act: 1 }], ['eagle', { fly: true, trip: 1 }], ['packcamel', {}], ['hare', {}], ['fox', { act: 0.6 }], ['penguin', { act: 0.8 }], ['penguin', { v: 3, scare: 1 }]] as const, 2.3, ([k, now], x) => { const { root } = caught(k, now), i = Math.round(x / 2.3 + 20) % 2; root.scale.setScalar(KIND[k].s); root.position.set(x, 'fly' in now ? 1.4 : 0, i ? 1.8 : -2); root.rotation.y = 0.8; const p = { root, side: WILD, tint: 0, ring: null, plain: true }; crowd.people.add(p); live.push({ root, hide: () => crowd.people.delete(p) }); }); return [1.9, 34, 0.2]; },
-  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'eagles', 'gorge', 'cherry', 'fen', 'bells'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [3.4, Math.max(34, 14 + n * 9), 0.39]; }])),
+  ...Object.fromEntries((['pass', 'mire', 'market', 'balk', 'realm', 'wells', 'eagles', 'gorge', 'cherry', 'fen', 'bells', 'ember'] as const).map((m) => [m === 'market' ? 'marketMap' : m, (): [number, number, number] => { const all = scenes(m), n = Math.ceil(all.length / 2); all.forEach(([make], i) => { const q = make(), x = ((i % n) - (n - 1) / 2) * 7.5, z = i < n ? -4 : 5; mesh(q.body.build(), x, 0, z).rotation.y = 0.3; if (q.lit) mesh(q.lit.build(), x, 0, z).rotation.y = 0.3; }); return [3.4, Math.max(34, 14 + n * 9), 0.39]; }])),
   crags: () => { const m = blockMat(); for (let i = 0; i < BLOCKS; i++) { const o = mesh(blockGeo(i), (i % 3 - 1) * 7, i < 4 ? 3 : 0, i < 3 ? -4 : 4); o.material = m; } return [0.7, 26, 0.45]; },
   deposits: () => { const m = depositMat(); (['stone', 'iron'] as const).forEach((k, j) => ([0, 1, 2] as const).forEach((i) => { const o = mesh(depositGeo(k, i), (i - 1) * 6, 0, j * 7 - 3.5); o.material = m; })); return [0.9, 24, 0.4]; },
   curios: () => { const all = [...new Set(Object.values(CURIOS).flat())]; all.forEach((f, i) => { mesh(f().build(), ((i % 9) - 4) * 3.4, 0, Math.floor(i / 9) * 3.6 - 3.6); }); return [0.6, 29, 0.5]; },
@@ -256,6 +258,14 @@ const VIEWS: Record<string, () => [number, number, number]> = {
     const deck = mesh(g.build(), 0, 1.25); deck.material = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true });
     deck.rotation.y = Math.PI / 2; return [2.4, 43, .32];
   },
+  lavaBridge: () => {
+    const g = new Geo(); lavaBridge(g, { x: 0, z: 0, rot: 0, w: 10, len: 26 });
+    const deck = mesh(g.build(), 0, 1.25); deck.material = duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true });
+    deck.rotation.y = Math.PI / 2; return [2.4, 43, .32];
+  },
+  dragon: () => { const d = dragon(); stand.add(d.root); d.root.position.y = 3; let t = 0; live.push({ root: d.root, update(dt) { t += dt; d.update(t, Math.max(0, Math.min(1, 1.6 * Math.sin(t * .5)))); } }); return [4, 26, .3]; },
+  basalt: () => { [0, 1, 2].forEach((i) => mesh(hexagon(i), (i - 1) * 2.6, 1.5)); return [.9, 9, .4]; },
+  terraces: () => { const t = terraces(); mesh(t.body); mesh(t.pool).material = poolMat(); return [2.2, 34, .5]; },
   waysideLamp: () => { mesh(waysideLamp()); return [2.28, 12, .18]; },
   lairs: () => {
     const rock = stoneMat();

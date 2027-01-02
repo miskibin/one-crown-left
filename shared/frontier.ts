@@ -64,6 +64,24 @@ export function roadSite(r:Road,side:Side,villages:readonly {owner:Side|null}[],
     return dist(p,CASTLES[side])<=L.range || HAMLETS.some((h,k)=>villages[k]?.owner===side && dist(p,h)<L.village);
   });
 }
+/** A road from one place to another that could be laid at once, in pieces short enough for an order, or nothing. It begins and ends at the walls of both. */
+export function linkRoad(a:P,b:P,side:Side,villages:readonly {owner:Side|null}[],taken:(p:P)=>boolean):Road[] {
+  // Two ways round one corner.
+  for(const line of [roadLine(a,b),roadLine(b,a)]) {
+    const cells=line.flatMap(roadCells);
+    while(cells.length && taken(cells[0])) cells.shift();
+    while(cells.length && taken(cells[cells.length-1])) cells.pop();
+    if(cells.length<2 || cells.some(taken)) continue;
+    const out:Road[]=[];
+    for(const p of cells) {
+      const r=out[out.length-1],n=r ? roadCells(r).length : 0;
+      const on=r && n<L.max && (n===1 ? r.x===p.x || r.z===p.z : r.x===r.bx ? p.x===r.x : p.z===r.z);
+      if(on) { r.bx=p.x; r.bz=p.z; } else out.push({x:p.x,z:p.z,bx:p.x,bz:p.z,paved:false});
+    }
+    if(out.every(r=>roadSite(r,side,villages,taken))) return out;
+  }
+  return [];
+}
 /** Every square with a road once, paved if any of its roads is. */
 export function network(roads:readonly Road[]) {
   const out=new Map<string,P & {paved:boolean}>();

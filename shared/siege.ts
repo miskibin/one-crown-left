@@ -2,7 +2,8 @@ import { EASE, campsites, charters, distanceToRoad, helps, rank, roadCost, roadL
 import type { CampKind, Kingdom, Road, EndReason } from './types.ts';
 import { villagePlots } from './plots.ts';
 import { CFG, smallPurchase } from './config.ts';
-import { mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
+import { firm } from './ember.ts';
+import { FORDS, onFord, mound, SPREAD, choice, HOUSE_OF, useMap, FIELDS, FORESTS, CASTLES, HAMLETS, HOMES, HOUSES, PACKS, ROCKS, ROCK_R, SITES, VILLAGE_R, bank, dist, fromCastle, inSite, solid, type MapId, W, H, ORES, OUTCROPS, MAP, onBridge } from './map.ts';
 import { lift, rng } from './relief.ts';
 import { Column, ranks } from './march.ts';
 import { CRAZES, mustering, trailhead, type Deed, type DeedView, type Way } from './deeds.ts';
@@ -892,7 +893,7 @@ export class Siege extends Sim {
   private homeward(side: Side, p: P) { return dist(p, HOMES[side]) < S.march.home; }
   protected override held(u: Unit) { return !!u.goal && this.columns.some((c) => c.holds(u)); }
   protected override drill(dt: number) {
-    this.crossings = null;
+    this.crossings = null; if (FORDS.length) this.breathe();
     if (this.n % 5 === 0) for (const s of this.sides) {
       if (!this.out[s] && this.sites[s].length && this.stock[s].wood >= S.cost.wall.wood) this.fund(s);
     }
@@ -901,6 +902,36 @@ export class Siege extends Sim {
     if (!this.columns.length) return; const look = this.n % 3 === 0, bit = (u: unknown) => this.bit(u as Unit);
     this.columns.forEach((c, i) => c.step(CFG.speed * dt, look || (this.n + i) % 3 === 0, this.fence, bit, (u, p) => this.go(u as Unit, p))); this.columns = this.columns.filter((c) => !c.over);
   }
+  // ---------- lava ----------
+  /** Which crusts carried people a moment ago, as bits. */
+  private crusts = 0;
+  /** A crust forms or melts. Nobody ever dies of it, but whoever stood on it jumps to the nearer bank with burnt feet. */
+  private breathe() {
+    const now = firm(this.time), was = this.crusts;
+    // A crowd may push somebody over the edge of bare lava: he steps back.
+    if (now === was) { if (this.n % 5 === 0) for (const u of this.units) if (u.alive && Math.abs(u.z) < 14 && !BUILT.has(u.role) && this.molten(u)) Object.assign(u, this.ashore(u, u.z < 0 ? -1 : 1)); return; }
+    this.crusts = now; const moved: { u: Unit; end: P | undefined }[] = [];
+    FORDS.forEach((f, k) => {
+      if (!(was & ~now & (1 << k))) return;
+      for (const u of this.units) {
+        const on = u.alive && !BUILT.has(u.role) ? onFord(u) : null; if (!on || on.b !== f || bank(u) > 0.6) continue;
+        const end = u.goal ?? u.path[u.path.length - 1], p = this.ashore(u, on.l < 0 ? -1 : 1);
+        u.x = p.x; u.z = p.z; u.path = []; u.hp = Math.max(Math.min(u.hp, maxHp(u) * 0.05), u.hp - maxHp(u) * S.crust.hurt); moved.push({ u, end });
+        this.show(u, { e: 'hit', x: round(u.x), z: round(u.z), fx: round(u.x), fz: round(f.z), kind: 'magic', n: Math.round(maxHp(u) * S.crust.hurt), side: u.side, king: u.role === 'king' });
+      }
+    });
+    // Closed cells push out whoever stands on them, so the burnt have to be ashore by now. They go on by another way.
+    this.refence();
+    for (const { u, end } of moved) if (u.target) u.repath = 0; else if (end) { const goal = u.goal; this.go(u, end); u.goal = goal; }
+  }
+  /** The closest firm ground on the bank this way. */
+  private ashore(u: P, way: number): P {
+    for (let d = 1; d < 24; d += 0.5) for (const o of [0, 1, -1, 2, -2]) { const p = { x: u.x + o, z: u.z + way * d }; if (!blocked(p) && !this.molten(p)) return p; }
+    return nearestFree(u);
+  }
+  /** Is there bare lava at this place? */
+  private molten(p: P) { const on = onFord(p); return !!on && !(this.crusts & (1 << FORDS.indexOf(on.b))) && bank(p) < 0.6; }
+
   // ---------- soldiers in a fight ----------
   // A new destination disengages the soldiers who were already busy.
   // A single walker in a fresh selection cannot suppress everybody else's Fury.
@@ -1482,6 +1513,8 @@ export class Siege extends Sim {
   /** Own walls stop their owner, gates let him through, and houses stop everyone. */
   protected override refence() {
     super.refence(); const f = this.fence;
+    // Bare lava stops everybody, beasts too. The banks beside it stay free.
+    FORDS.forEach((b, k) => { if (this.crusts & (1 << k)) return; for (let x = b.x - b.w / 2; x <= b.x + b.w / 2; x++) for (let z = b.z - b.len / 2; z <= b.z + b.len / 2; z++) { const p = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }; if (bank(p) < 0.6) f[cell(p)] |= HARD; } });
     for (const u of this.units) {
       if (!u.alive || !BUILT.has(u.role) || u.built === 0 || u.role === 'trap' || u.role === 'farm' || u.role === 'orchard' || u.role === 'hopyard') continue;
       if (isWall(u.role)) {

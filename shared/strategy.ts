@@ -133,12 +133,20 @@ export function approachPoint(home:P,keep:P,range:number,sign:number) {
 
 /** Replace the next item only if there are hands and resources to use it.
  * Leave original plan indices intact for retries and mining quotas. */
-export function bottleneck(s:Snapshot,own:Snapshot['towers'],lord:Lord) {
+export function bottleneck(s:Snapshot,own:Snapshot['towers'],lord:Lord,keen=false) {
   const rules=CFG.siege, st=s.stock;
   if(s.time<C.opening || !own.some(t=>t.kind==='barracks')) return;
   const n=(kind:TowerView['kind'])=>own.filter(t=>t.kind===kind).length;
+  // Beds are the cheapest way to an army, and whoever waits for a full house has lost half a minute.
+  const T=CFG.bots.town;
+  if(keen && s.people>=s.limit-T.ahead && s.limit<populationCap(s.out) && st.wood>=rules.cost.cottage.wood) return 'cottage';
   // Sacks of flour in the yard and nobody to bake them: an oven is the cheapest army there is.
   if((st.flour??0)>=rules.jobs.bakery.take*rules.reserveBatches*2 && (st.bread??0)<C.food && n('bakery')<=n('mill')) return 'bakery';
+  if(keen && (st.bread??0)<C.food*2 && s.people<s.limit) {
+    const mill=n('mill'),oven=n('bakery');
+    if(st.food>=T.grain && (st.flour??0)<rules.jobs.bakery.take*2 && mill<=oven) return 'mill';
+    if(st.food<rules.spare+rules.jobs.mill.take && n('farm')<=mill*2) return 'farm';
+  }
   if(st.wood<C.reserve) return;
   if(s.people>=s.limit-1 && s.limit<populationCap(s.out)) return 'cottage';
   if(!s.free || (st.bread??0)>=C.food || (lord!=='baron' && st.wood<C.surplus)) return;

@@ -10,7 +10,7 @@ import { coarse as simple } from './coarse.ts';
 import { clear, plants, sow } from './drifts.ts';
 import { scenes } from './scenes.ts';
 import { depositGeo, depositMat, deposits } from './deposits.ts';
-import { MAP, OPEN, alp, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, OUTCROPS } from '../../../shared/map.ts';
+import { fiery, onFord, MAP, OPEN, alp, GRANARIES, CASTLES, DENS, PACKS, WONDERS, FORESTS, H, HAMLETS, HOMES, HOUSES, LAMPS, RUINS, FIELDS, VILLAGE_R, W, bank, biomeAt, crag, dist, inSite, onBridge, roadDist, type Biome, OUTCROPS } from '../../../shared/map.ts';
 import { CURIOS, hives, menhir, scarecrow, wreck } from './curios.ts';
 import type { Glow } from './buildings.ts';
 import type { Footprint } from './details.ts';
@@ -305,10 +305,10 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   const firm = (p: { x: number; z: number }, d = 2.5) => ![[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].some(([x, z]) => crag({ x: p.x + x, z: p.z + z }));
   const free = (x: number, z: number, pad = 0) => {
     const p = { x, z };
-    return clear(p, 1.6 + Math.max(0, pad)) && firm(p, 2.5 + pad) && clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && OUTCROPS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
+    return clear(p, 1.6 + Math.max(0, pad)) && firm(p, 2.5 + pad) && clearOf(footprints, p, Math.max(0, pad * 0.4)) && bank(p) > 1.4 + pad && roadDist(p) > 3.4 + pad && !onBridge(p, 2) && !onFord(p, 7) && CASTLES.every((c) => dist(c, p) > (OPEN ? 70 : 19) + pad) && OUTCROPS.every((q) => dist(q, p) > 9 + pad) && GRANARIES.every((c) => dist(c, p) > 9) && HOMES.every((h) => dist(h, p) > 16 + pad) && HOUSES.every((h) => dist(h, p) > 7 + pad) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2.5 + pad) && LAMPS.every((l) => dist(l, p) > 1.8) && FIELDS.every((q) => !inSite(q, p, 4 + pad)) && RUINS.every((q) => dist(q, p) > 10 + pad) && WONDERS.every((q) => dist(q, p) > 10 + pad) && DENS.every((q) => dist(q, p) > 8 + pad) && PACKS.every((q) => dist(q, p) > 6.5 + pad);
   };
   // A forest that the rules know is a forest, however close to a castle it lies.
-  const grows = (x: number, z: number) => { const p = { x, z }; return firm(p) && clearOf(footprints, p, OPEN ? 1.5 : 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && OUTCROPS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
+  const grows = (x: number, z: number) => { const p = { x, z }; return firm(p) && clearOf(footprints, p, OPEN ? 1.5 : 0.4) && bank(p) > 1.6 && roadDist(p) > 3 && !onBridge(p, 2) && !onFord(p, 7) && CASTLES.every((c) => dist(c, p) > 19) && HAMLETS.every((h, i) => dist(h, p) > VILLAGE_R[i] + 2) && FIELDS.every((q) => !inSite(q, p, 2)) && OUTCROPS.every((q) => dist(q, p) > 8) && WONDERS.every((q) => dist(q, p) > 8) && DENS.every((q) => dist(q, p) > 8) && PACKS.every((q) => dist(q, p) > 6.5); };
   const spots: { x: number; z: number; kind: number }[] = [], any = (a: number[]) => a[Math.floor(r() * a.length)];
   const far = (x: number, z: number, d: number) => spots.every((s) => (s.x - x) ** 2 + (s.z - z) ** 2 > d * d);
   for (const f of FORESTS) for (let i = 0; i < f.r * f.r * 0.8; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * f.r, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; if (Math.abs(x) < W / 2 - 2 && Math.abs(z) < H / 2 - 2 && grows(x, z) && far(x, z, 3.3)) spots.push({ x, z, kind: any(GROVE[f.grove].trees) }); }
@@ -489,12 +489,12 @@ export function buildNature(glows: Glow[], footprints: Footprint[] = []): { grou
   place(dock.build(), leafMat, scatter(620 * AREA * litter * (wide ? 0.6 : 1), (x, z) => lawn(x, z, 3, 0.1), () => (wide ? 0.55 + r() * 0.5 : 0.8 + r() * 0.8)), false, false, group, 170, null, 0.01);
   // Dry things for dry lands, heather for the heath, frozen blades for the snow.
   const heather = new Geo(59); for (let i = 0; i < 8; i++) { const a = i * 2.4, d = 0.1 + (i / 8) * 0.34, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 0.34 + (i % 3) * 0.09; heather.box(0.025, h, 0.025, '#6a5a44', x, h / 2, z, [s2(a) * 0.25, 0, -Math.cos(a) * 0.25]); heather.loft([[x * 1.1, h * 0.45, z * 1.1, 0.05], [x * 1.3, h * 0.8, z * 1.3, 0.075], [x * 1.45, h * 1.2, z * 1.45, 0.012]], 5, ['#b06fa8', '#c48abc', '#9a5f9c'][i % 3]); }
-  place(heather.build(), bloom, scatter(1500 * AREA * (MAP === 'fen' ? 0 : 1), (x, z) => landAt({ x, z }) === 'heath' && drift(x, z, 4) > -0.1 && open({ x, z }), () => 0.8 + r() * 0.8), false, false, group, 200, null, 0.04);
+  place(heather.build(), bloom, scatter(1500 * AREA * (MAP === 'fen' || MAP === 'ember' ? 0 : 1), (x, z) => landAt({ x, z }) === 'heath' && drift(x, z, 4) > -0.1 && open({ x, z }), () => 0.8 + r() * 0.8), false, false, group, 200, null, 0.04);
   const straw = sheaf(62, 8, 0.3, 0.9).build(); place(straw, cropMat, scatter(520 * AREA, (x, z) => landAt({ x, z }) === 'desert' && drift(x, z, 6) > 0.05 && open({ x, z }), () => 0.7 + r() * 0.7, () => (r() > 0.5 ? '#c9a662' : '#b8955a')), false, false, group, 200, null, 0.04);
   place(straw, cropMat, scatter(420 * AREA, (x, z) => landAt({ x, z }) === 'snow' && drift(x, z, 7) > 0.1 && open({ x, z }), () => 0.5 + r() * 0.5, () => (r() > 0.5 ? '#c9d8dc' : '#a8b4a8')), false, false, group, 200, null, 0.04);
   const reed = new Geo(52); for (let i = 0; i < 6; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.7, h = 1.2 + r() * 0.8; reed.box(0.05, h, 0.05, '#6f8560', x, h / 2, z, [(r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25]); if (i % 2) reed.cyl(0.08, 0.08, 0.4, 5, C.timber, x, h, z); }
   const reeds = reed.build();
-  place(reeds, cropMat, scatter(210 * AREA, (x, z) => { const d = bank({ x, z }); return d > -0.6 && d < 0.7 && !onBridge({ x, z }, 2.5) && clearOf(footprints, { x, z }, 0.6); }, () => 0.8 + r() * 0.5));
+  place(reeds, cropMat, scatter(210 * AREA, (x, z) => { const d = bank({ x, z }); return !fiery({ x, z }) && d > -0.6 && d < 0.7 && !onBridge({ x, z }, 2.5) && clearOf(footprints, { x, z }, 0.6); }, () => 0.8 + r() * 0.5));
 
   // Flowers in the meadows and ripe wheat in the fields.
   const petal = (col: string, seed: number) => { const g = new Geo(seed); for (let i = 0; i < 4; i++) { const x = (r() - 0.5) * 0.9, z = (r() - 0.5) * 0.9, h = 0.35 + r() * 0.3; g.box(0.03, h, 0.03, '#7f9d4c', x, h / 2, z); g.cone(0.13, 0.14, 5, col, x, h + 0.03, z, [Math.PI, r(), 0], 0.15); g.ball(0.045, '#ffe9a8', x, h + 0.1, z); } return g.build(); };

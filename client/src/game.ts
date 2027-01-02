@@ -15,12 +15,13 @@ import type { Rival } from './rival.ts';
 import { Steward } from './remarks.ts';
 import { lackLine, speakerRole, type Line } from './voices.ts';
 import * as THREE from 'three';
-import { plan, recruitmentHint } from './counsel.ts';
+import { Patience, ideas, recruitmentHint } from './counsel.ts';
 import { depositAt } from './deposit.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
 import { CFG } from '../../shared/config.ts';
-import { MAP, WONDERS, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
+import { crust } from '../../shared/ember.ts';
+import { FORDS, fiery, MAP, WONDERS, HOME_HAMLET, HOUSE_OF, biomeAt, ISLE, ORES, ROCKS, CASTLES, SHRINES, FORESTS, HAMLETS, HOMES, FIELDS, NEAR_WOOD, SITES, VILLAGE_R, inSite, bank, dist, anyCastle, onBridge, roadDist } from '../../shared/map.ts';
 import { shortfall, type Bag } from '../../shared/types.ts';
 import type { Build, Buyable, Foe, GameEvent, GameMode, MyUnit, Order, P, Realm, Road, Role, Side, Snapshot, Stance, Storehouse, Summary, TowerView, Weather } from '../../shared/types.ts';
 import type { Music } from './music.ts';
@@ -35,6 +36,7 @@ import { bedModel, isField } from './world/fields.ts';
 import { MODEL, Piece, look, arrangeFields } from './world/fort.ts';
 import { Seams } from './world/seams.ts';
 import { Rider } from './world/rider.ts';
+import { warm } from './world/warm.ts';
 import { CHIMNEY, FLUE, ORE, OVEN, OVENS, Ram, WALK, farmGeo, rampartGeo } from './world/strong.ts';
 import { yardSlots, besideYard, gap, neighbouringCrop, SIZE, beds, crowded, populationCap, clash, corner, course, fits, barred, diagonal, footprint, localOffset, sameSpan, wallScale, isWall, priceOf, snap, standing, border, half, inland, onPlot, roams, turnable, type Thing } from '../../shared/siege.ts';
 import { assignDuty, approachStation, duty, toolOf, type Duty } from './world/trades.ts';
@@ -84,17 +86,17 @@ interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: numbe
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
-export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone' | 'barn' | 'depot'; text: string; /** What stands in the way right now, in place of the usual reason. */ why?: string; at: P | null; pick?: number[]; urgent?: boolean }
+export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone' | 'barn' | 'depot' | 'road'; text: string; /** What stands in the way right now, or the reason in this very town, in place of the usual one. */ why?: string; /** Is something missing for it right now? */ short?: boolean; /** Comes before whatever was said a moment ago. */ hot?: boolean; /** A road ready to be laid. */ lay?: Road[]; at: P | null; pick?: number[]; urgent?: boolean }
 export const FIGHTERS: Role[] = ['knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer'];
 
-const surface = (p: P): Surface => (onBridge(p) ? 'wood' : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
+const surface = (p: P): Surface => (onBridge(p) ? (fiery(p) ? 'stone' : 'wood') : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
 /** What a listener at this point would hear, from 0 to 1. */
 export function soundscape(p: P, zoom: number, weather: Weather, dusk: number, dawn: number) {
   const near = Math.max(0.6, 1 - Math.max(0, zoom - 30) / 450), far = earshot(zoom), fall = (d: number, r: number) => Math.max(0, 1 - Math.max(0, d) / (r + far));
   const woods = Math.max(0, ...FORESTS.map((f) => fall(dist(f, p) - f.r, 14)));
   return { ...natureMix(biomeAt(p), near, woods, weather, dusk, dawn),
     market: MAP === 'market' ? near * fall(Math.hypot(p.x, p.z) - 26, 40) * (1 - dusk * 0.75) * 0.16 : 0, windmill: near * Math.max(0, ...WONDERS.map((q) => (q.kind === 'mill' ? fall(dist(q, p) - 6, 24) : 0))) * 0.2,
-    water: near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
+    water: fiery(p) ? 0 : near * fall(bank(p), 26), castle: near * Math.max(...CASTLES.map((c) => fall(dist(c, p) - 12, 18))) };
 }
 
 const RED = new THREE.Color(1, 0.28, 0.26), PALE = new THREE.Color(1, 0.94, 0.78);
@@ -192,15 +194,17 @@ export class Game {
   nameOf(s: number) { return this.realms[s]?.name || tr('Rywal'); }
   get me() { return this.side; }
   private get duel() { return this.realms.length < 3; }
-  dispose() { this.caravans.dispose(); this.roads.dispose(); this.stage.scene.remove(this.seams.root); this.orders?.dispose(); if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.dogs.alarm = () => false; this.stage.dogs.master = () => null; this.stage.brawl = () => false; this.stage.birds.onFlight = null; this.stage.hooks = { ...QUIET }; this.stage.scenes.clear(); this.stage.fauna.onCall = this.stage.life.onCall = null; this.stage.fauna.onStep = this.stage.life.onStep = null; this.stage.fauna.onNoise = this.stage.life.onNoise = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
+  dispose() { this.cool?.(); this.caravans.dispose(); this.roads.dispose(); this.stage.scene.remove(this.seams.root); this.orders?.dispose(); if (this.banner) { this.stage.scene.remove(this.banner); for (const m of this.banner.children as THREE.Mesh[]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } } this.wear?.dispose(); this.damage?.dispose(); this.sfx.battle(null, this.stage.cam); this.music.dialogue(false); this.music.quietTown(); this.off.abort(); for (const d of this.drills.values()) d.dispose(); this.rival?.dispose(); this.stage.dogs.onBark = null; this.stage.dogs.alarm = () => false; this.stage.dogs.master = () => null; this.stage.brawl = () => false; this.stage.birds.onFlight = null; this.stage.hooks = { ...QUIET }; this.stage.scenes.clear(); this.stage.fauna.onCall = this.stage.life.onCall = null; this.stage.fauna.onStep = this.stage.life.onStep = null; this.stage.fauna.onNoise = this.stage.life.onNoise = null; this.stage.wonders.clear(); this.stage.folk = []; for (const m of this.line) this.stage.scene.remove(m); this.stage.sky2.onThunder = null; this.stage.weather = 'sun'; for (const k of this.keeps.values()) { this.stage.scene.remove(k.t.root); k.t.dispose(); } for (const t of this.ruins) { this.stage.scene.remove(t.root); t.dispose(); } if (this.ghost) this.stage.scene.remove(this.ghost.root); this.stage.scene.remove(this.reach, this.border, this.threads); this.border.geometry.dispose(); if (this.edgeBox) this.stage.scene.remove(this.edgeBox); U.uGrid.value.z = 0; this.clearPreview(); document.body.classList.remove('aiming'); this.endPan(); for (const a of [...this.actors.values(), ...this.dying]) this.remove(a); this.stage.scene.remove(this.marker); U.uZone.value = 999; this.stage.setVision(null); this.stage.setHamlets(null); }
   private remove(a: Actor) { a.fig.hide(); }
   mark(p: P | null) { this.marker.visible = !!p; if (p) this.marker.position.set(p.x, standY(p.x, p.z) + 0.3, p.z); }
 
   // ---------- snapshots ----------
   /** Where the rival king was last known to be. */
   kingSeen: { at: P; time: number; name: string } | null = null; private pops: { x: number; z: number; t: number; el: string; kind: string }[] = []; private kingHurt = -99; private crownAt: { at: P; time: number } | null = null; private dayAt = -9;
+  private cool: (() => void) | null = null;
   receive(s: Snapshot) {
     if(this.siege){
+      this.cool ??= warm(s.out.map((_, side) => side as Side));
       if (this.road) this.road = currentRoad(this.road, s.roads);
       this.roads.sync(s.camps);
       // Paving goes on under a house up to its walls, earth does not. Fields and gardens keep their soil.
@@ -290,6 +294,7 @@ export class Game {
       } else woods.set(i, n, []);
     }
     for (const q of s.prints) if (q.king && q.age < 50 && (!this.crownAt || s.time - q.age > this.crownAt.time)) { if (!this.crownAt || s.time - this.crownAt.time > 45) { this.hud.toast(tr('Złote ślady!'), 'good'); this.hud.ping(q, '#ffd15c'); } this.crownAt = { at: { x: q.x, z: q.z }, time: s.time - q.age }; }
+    if (FORDS.length) this.lava(s.time);
     this.stage.fx.addPrints(s.prints); this.stage.weather = s.weather; this.stage.sail(this.siege ? s.time : null);
     const w = this.stage.wonders, there = w.setChests(s.spoils ? [...s.chests,...s.spoils] : s.chests); for (const k of w.chestKeys()) if (!there.has(k)) { const [x, z] = k.split(',').map(Number), taken = s.events.some((e) => (e.e === 'chest' || (e.e === 'gain' && e.loot)) && Math.abs(e.x - x) + Math.abs(e.z - z) < 0.1); if (this.siege || taken || s.units.some((u) => dist(u, { x, z }) < 14)) w.drop(k, taken); }
     w.shine(s.shrines); this.stage.setFort(s.side, s.castle); s.castles.forEach((c, q) => { if (c !== null && q !== s.side) this.stage.setFort(q as Side, c); });
@@ -349,6 +354,18 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
   private later = 0;
   private settle() { if (this.later && this.snap && !this.stage.busy) { if (this.later-- === 2) this.hud.update(this.snap, this); else this.look(this.snap); } }
   /** Lights up what our people see. */
+  /** What the fords over the lava did at the last look, as `0` shut, `1` open and `2` cracking; empty before the first. */
+  private crusts = '';
+  private lava(time: number) {
+    const all = [0, 1].map((i) => { const c = crust(i, time); return c.cracks ? 2 : c.open ? 1 : 0; }), was = this.crusts; this.crusts = all.join(''); if (!was || was === this.crusts) return;
+    all.forEach((k, i) => {
+      if (Number(was[i]) === k) return; const at = FORDS[i], west = i === 0;
+      this.sfx.breath(0.35 + 0.65 * this.near(at), k === 1);
+      if (k === 1) { this.hud.toast(west ? tr('Smok wypuścił dym. Zachodni bród przez lawę jest otwarty.') : tr('Smok wypuścił dym. Wschodni bród przez lawę jest otwarty.'), 'good'); this.hud.ping(at, '#e9dccb'); }
+      else if (k === 2) this.hud.toast(west ? tr('Zachodni bród pęka. Schodźcie z lawy!') : tr('Wschodni bród pęka. Schodźcie z lawy!'), 'bad');
+      else if (this.near(at) > 0.1) this.stage.shake(0.4 * this.near(at));
+    });
+  }
   private look(s: Snapshot) {
     const eye = this.siege ? S.eyes : { home: CFG.visionHome, unit: CFG.visionUnit, hamlet: CFG.visionHamlet, tower: CFG.tower.vision, house: 0 }, src: { x: number; z: number; r: number }[] = s.units.map((u) => ({ x: u.x, z: u.z, r: eye.unit })); for (const w of s.folk) src.push({ x: w.x, z: w.z, r: eye.unit }); if (s.weather === 'fog') for (const q of src) q.r *= CFG.fogSight; for (const f of s.mates) src.push({ x: f.x, z: f.z, r: eye.unit }); s.out.forEach((o, q) => { if (!o && this.friend(q)) src.push({ ...HOMES[q], r: eye.home }); }); for (const t of s.towers) if (this.friend(t.side) && t.built > 0 && (t.kind === 'tower' || (eye.house && !isWall(t.kind)))) src.push({ x: t.x, z: t.z, r: t.kind === 'tower' ? eye.tower : eye.house }); s.hamlets.forEach((h, i) => { if (h.owner !== null && this.friend(h.owner)) src.push({ ...HAMLETS[i], r: eye.hamlet }); }); this.stage.setVision(this.lost(s) ? null : src);
   }
@@ -778,13 +795,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (men.length < 6) return { icon: 'knight', text: tr('Zbierz sześciu wojowników'), at: null };
     return { icon: 'eye', text: tr('Szukaj wrogiego władcy'), at: HAMLETS[HOME_HAMLET[foes[0]]], pick: ids(men.filter((u) => !u.guard)) };
   }
+  private patience = new Patience(); private thought = { at: -1, side: -1, all: [] as Advice[] };
+  /** Looking over the whole town takes a moment, and several panels ask for the same advice. */
+  private ideas(s: Snapshot, foe: Side) {
+    const at = Math.floor(s.time * 2), t = this.thought; if (t.at !== at || t.side !== foe || !t.all.length) this.thought = { at, side: foe, all: ideas(s, (o) => this.friend(o), HOMES[foe]) };
+    return this.thought.all;
+  }
   /** The same for the stronghold mode. */
   private counsel(): Advice {
     const s = this.snap!, us = s.units, king = us.find((u) => u.role === 'king'), men = us.filter((u) => FIGHTERS.includes(u.role)), ids = (q: MyUnit[]) => q.map((u) => u.id), home = HOMES[s.side];
     if (king && s.time - this.kingHurt < 6) return { icon: 'king', text: (this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), at: king, pick: ids(men), urgent: true };
     const fight = this.battle(); if (fight && fight.share < 0.35 && dist(fight.at, home) > 50) return { icon: 'shield', text: tr('Przegrywasz. Odwrót (R)'), at: fight.at, urgent: true };
     const raid = s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62); if (raid.length > 1) return { icon: 'fight', text: tr('Wróg pod zamkiem!'), at: raid[0], pick: ids(men), urgent: true };
-    const foe = this.rivals()[0], next = plan(s, (o) => this.friend(o), HOMES[foe ?? s.side]);
+    const foe = this.rivals()[0], next = this.patience.pick(this.ideas(s, foe ?? s.side), s.time);
     const trial = s.deed && foe !== undefined ? trialAdvice(s, s.deed, next, ids(men.filter((u) => !u.guard)), (o) => this.friend(o), foe) : null; if (trial) return trial;
     // With friends only there is no castle to storm.
     return foe === undefined && next.at === HOMES[s.side] ? { icon: 'eye', text: tr('Buduj w spokoju, wrogów tu nie ma'), at: null } : next;
@@ -801,6 +824,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     // Advice to build puts the building in hand at once.
     if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
     if (this.siege && a.icon === 'fort') return this.toFort(); if (this.siege && ['knight', 'archer', 'ram'].includes(a.icon)) this.hud.showArmy();
+    // A road is laid where the advisor has measured it.
+    if (a.lay && !this.placing) for (const r of a.lay) this.send({ t: 'road', ...r });
     if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); }
   }
   /** Named places and passing numbers, drawn over the valley. */

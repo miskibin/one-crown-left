@@ -91,6 +91,8 @@ export const CFG = {
 
   /** The stronghold mode, where it differs. */
   siege: {
+    /** Lava beside the volcano that carries people for a while (`shared/ember.ts`). Seconds until the first time, between two times, and how long it holds; it cools for `set` seconds and cracks for the last `warn`. Whoever stands on it when it melts loses the share `hurt` of his health, and is never killed by it. */
+    crust: { first: 120, rest: 50, open: 70, set: 9, warn: 14, hurt: 0.4 },
     logistics: {
       /** Prices of one square of the building grid, and the most squares in one stretch and in one yard. */ wood: 1, stone: 2, max: 18, yard: 64, range: 120, village: 80, roads: 40, width: 2.4,
       dirt: 1.18, paved: 1.38,
@@ -122,7 +124,7 @@ export const CFG = {
     extraBeds: 5, extraFlour: 4, extraBakers: 1, tempered: 1.15,
     investment: { distant: 145, first: 220, interval: 35, reserve: 35, stone: 5, crowd: 6, ready: 4 },
     civic: {
-      bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, reserve: 35,
+      bot: { review: 8, first: 210, second: 480, start: 160, wood: 380, /** A hard ruler sells timber earlier, to buy bread for it. */ timberHard: 210, reserve: 35,
         low: 55, high: 180, target: 110, bread: 15,
         /** From `save` seconds on, timber for the first extension comes before rams and spears. When trading: timber below `timber`, bread below `loaves` while somebody waits for arms; stone above `rubble` and arms above `spare` are for sale. */
         save: 420, /** Workshops of the army come before beer: that waits for so much timber. */ brew: 90, timber: 70, loaves: 30, rubble: 220, spare: 18 },
@@ -330,6 +332,10 @@ export const CFG = {
     hunt: { least: 3, most: 6, search: 90, chase: 25, arrive: 9 },
     /** A castle that has lost `fell` soldiers more than its rival within `over` seconds is worth a visit at once, with this part of the usual army. The same part is enough when there is no room for more people. */
     masonry: { batch: 4 },
+    /** Hard rulers of one team. They come to help when `least` rivals stand within `alarm` metres of a friend's keep, and leave this part of their people at home. An ally's column of `column` soldiers that has made its way to `way` of the distance calls for a march with `share` of the usual army. */
+    pair: { least: 3, alarm: 62, stay: 0.25, column: 6, way: 0.75, share: 0.6 },
+    /** What a hard ruler builds before his curtain. Beds are wanted this many places ahead, and grain in the barn beyond `grain` calls for another mill. From `second` seconds on he raises two houses at once when he has timber for `crew`. */
+    town: { cottage: 4, farm: 3, mill: 2, bakery: 2, hut: 4, shaft: 1, smithy: 1, rock: 1, ore: 1, ahead: 4, grain: 110, second: 100, crew: 60 },
     // Review one workshop at a time. Leave a buffer between standing down and reopening.
     workforce: { share: 0.3, review: 15, stone: 120, iron: 30, reopen: 0.5 },
     prospect: { range: 215, guard: 30, force: 3, revisit: 240, stay: 85 },
