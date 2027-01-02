@@ -80,6 +80,8 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
     s.uniforms.uHasSnow = { value: hasSnow };
     s.vertexShader = 'uniform bool uLandscape; varying vec4 vSlope; varying float vAlp;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `
       #include <beginnormal_vertex>
+/** The ground is the dearest thing to paint, so it comes after all that stands on it: what is hidden costs nothing then. Outlines behind houses are drawn from 1 on. */
+const LATE = 0.5;
       vSlope = vec4(normal, 1.0 - aRock.y); vAlp = aRock.z * 42.5;`);
     s.uniforms.uWear = wearMap;
     s.uniforms.uLandscape = landscape;
@@ -273,7 +275,7 @@ export function buildTerrain(): THREE.Object3D {
       const packed = new Uint8Array(q.k.length * 4); q.k.forEach((k, i) => { packed[i * 4] = Math.round(k * 255); packed[i * 4 + 1] = q.s[i]; packed[i * 4 + 2] = Math.min(255, alp({ x: q.p[i * 3], z: q.p[i * 3 + 2] }) * 6); });
       g.setAttribute('aRock', new THREE.BufferAttribute(packed, 4, true)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3));
     } else { g.setAttribute('aRock', new THREE.Float32BufferAttribute(q.k, 1)); g.computeVertexNormals(); }
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = LATE; group.add(m);
   }
   group.add(water(), bridges());
   return group;
@@ -438,7 +440,7 @@ function water() {
     // The vertex shader places waves below the mesh plane.
     const box = g.boundingBox!; box.min.y = -1.31; box.max.y = -1.19;
     const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false;
-    m.intersectsFrustum = (frustum) => frustum.intersectsBox(box);
+    m.renderOrder = LATE; m.intersectsFrustum = (frustum) => frustum.intersectsBox(box);
     group.add(m);
   }
   return group;

@@ -11,7 +11,7 @@ test('sustained slow frames suggest High without ever reducing Ultra', () => {
   const frames = (n: number, dt = .025, playing = true) => {
     for (let i = 0; i < n; i++) pace.sample(dt, 'ultra', 10, playing);
     assert.equal(pace.step, 0);
-    assert.deepEqual(qualityAt('ultra', pace.step), { ratio: 1, tier: 'ultra', lush: true });
+    assert.deepEqual(qualityAt('ultra', pace.step), { ratio: 1, tier: 'ultra', lush: true, samples: 4 });
   };
   frames(500, .025, false);
   assert.equal(pace.suggestHigh, false);
@@ -42,6 +42,7 @@ test('each adaptive step can only reduce or maintain cost settings', () => {
       const current = qualityAt(q, step), previous = qualityAt(q, step - 1);
       assert.ok(current.ratio <= previous.ratio);
       assert.ok(ranks.indexOf(current.tier) <= ranks.indexOf(previous.tier));
+      assert.ok(current.samples <= previous.samples);
       assert.ok(!current.lush);
     }
     assert.equal(qualityAt(q, 4).tier, 'plain');

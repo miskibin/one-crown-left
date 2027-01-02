@@ -367,9 +367,10 @@ export class Post {
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += grain / 255.0; gl_FragColor = vec4(c, 1.0);
       }`, { ...depth, tColor: { value: this.mixed.texture }, tSoft: { value: this.soft[1].texture }, uPx: this.px, uDusk: this.dusk, uFocus: this.focus, uBlur: this.blur, uGloom: this.gloom, uTime: this.time, uLight: this.light, uColour: this.colour, uNight: this.night });
   }
-  size(w: number, h: number, ratio: number, tier: Tier) {
+  size(w: number, h: number, ratio: number, tier: Tier, samples = 4) {
     const W = Math.max(2, Math.floor(w * ratio)), H = Math.max(2, Math.floor(h * ratio));
     const hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1), lens = tier === 'fine' || tier === 'ultra';
+    if (this.scene.samples !== samples) { this.scene.samples = samples; this.scene.dispose(); }
     this.scene.setSize(W, H); this.mixed.setSize(W, H);
     for (const t of this.past) t.setSize(W, H);
     this.fresh.value = 1;

@@ -3,12 +3,14 @@ import type { Tier } from './post.ts';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 /** Ultra stays at full resolution with all effects until the player changes the preset. */
-export function qualityAt(quality: Quality, step: number): { ratio: number; tier: Tier; lush: boolean } {
-  if (quality === 'ultra') return { ratio: 1, tier: 'ultra', lush: true };
+export function qualityAt(quality: Quality, step: number): { ratio: number; tier: Tier; lush: boolean; /** Samples for smooth edges. */ samples: number } {
+  if (quality === 'ultra') return { ratio: 1, tier: 'ultra', lush: true, samples: 4 };
   return {
     ratio: [1, 0.85, 0.72, 0.62, 0.55][step],
     tier: step > 2 ? 'plain' : quality === 'high' && step < 2 ? 'fine' : 'basic',
     lush: false,
+    // Frames are blended over time and edges smoothed once more at the end, so a slow card may take fewer samples before the picture gets coarse.
+    samples: [4, 2, 2, 0, 0][step],
   };
 }
 
