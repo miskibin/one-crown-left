@@ -367,10 +367,9 @@ export class Post {
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5; c += grain / 255.0; gl_FragColor = vec4(c, 1.0);
       }`, { ...depth, tColor: { value: this.mixed.texture }, tSoft: { value: this.soft[1].texture }, uPx: this.px, uDusk: this.dusk, uFocus: this.focus, uBlur: this.blur, uGloom: this.gloom, uTime: this.time, uLight: this.light, uColour: this.colour, uNight: this.night });
   }
-  size(w: number, h: number, ratio: number, tier: Tier, samples = 4) {
+  size(w: number, h: number, ratio: number, tier: Tier) {
     const W = Math.max(2, Math.floor(w * ratio)), H = Math.max(2, Math.floor(h * ratio));
     const hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1), lens = tier === 'fine' || tier === 'ultra';
-    if (this.scene.samples !== samples) { this.scene.samples = samples; this.scene.dispose(); }
     this.scene.setSize(W, H); this.mixed.setSize(W, H);
     for (const t of this.past) t.setSize(W, H);
     this.fresh.value = 1;
@@ -399,8 +398,7 @@ export class Post {
       this.blur.value = Math.max(0, 1 - Math.max(0, o.focus - 60) / 150) * lens;
     }
     const night = nightfall(o.dusk);
-    // High shares the depth-aware window pass. Drop it when adaptive quality
-    // leaves Fine, and never collect Ultra's portable lanterns on High.
+    // High shares the depth-aware window pass without Ultra's portable lanterns.
     const windowsOnly = o.siege && this.tier === 'fine';
     const evening = o.siege && !top ? THREE.MathUtils.smoothstep(o.dusk, .47, 1) : 0;
     const localLight = windowsOnly ? .84 * evening : night;
