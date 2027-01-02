@@ -47,6 +47,10 @@ Ultra screenshots include staged scenes rendered in the game. [Browse all screen
 <details>
 <summary>Economy and settlement</summary>
 
+**The Dragon's Hearth.** A stronghold map made for two against two. A river of lava parts the alliances, and a dragon sleeps in the crater of the volcano between them. Two stone bridges always stand. Every now and then the dragon breathes out and the lava beside the volcano sets, now in the west and now in the east: for 70 seconds it is the shortest way to the rivals. Then it cracks and melts, and whoever is still on it jumps ashore with burnt feet. Armies can also walk around the far ends of the lava, through villages worth fighting for.
+
+[![The Dragon's Hearth](docs/images/ember.webp)](docs/images/ember.webp)
+
 **The Sunken Bells.** In this four-player stronghold map, bridges link four lakeside villages. Each village has a rich iron seam nearby. If a neighbour blocks a crossing, send troops around the inlet through the logging village and take its timber supply along the way.
 
 **Eagle Nests.** Two castles stand 22 m above the valley. Attack along the central saddle or use either winding flank to capture villages and bypass the defences. Archers gain range from above. Knights, templars, rams and catapults slow by up to 22% on climbs.

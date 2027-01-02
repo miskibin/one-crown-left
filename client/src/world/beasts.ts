@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beside } from './drifts.ts';
 import { pastureSites } from './pastureSites.ts';
-import { MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, onBridge, roadDist, solid, type Biome } from '../../../shared/map.ts';
+import { fiery, MAP, OPEN, BRIDGES, FIELDS, HAMLETS, CASTLES, PACKS, ROADS, FORESTS, OUTCROPS, VILLAGE_R, H, W, bank, biomeAt, dist, inSite, onBridge, roadDist, solid, type Biome } from '../../../shared/map.ts';
 import type { Blow, Goods, Mode, P, Role } from '../../../shared/types.ts';
 import { WILD, crowd } from './crowd.ts';
 export { WILD };
@@ -510,7 +510,7 @@ const rimOf = (q: Pond, a: number, out: number): P => ({ x: q.x + Math.cos(a) * 
 /** Level of the river, and open water away from bridges. */
 const POND = -1.2;
 function afloat(p: P) {
-  if (Math.abs(p.x) >= W / 2 - 8 || Math.abs(p.z) >= H / 2 - 8 || bank(p) >= -2.1) return false;
+  if (Math.abs(p.x) >= W / 2 - 8 || Math.abs(p.z) >= H / 2 - 8 || bank(p) >= -2.1 || fiery(p)) return false;
   // Leave the cloister and the drifting candles clear. Ducks keep to the inlets.
   if (MAP === 'bells') return Math.hypot(p.x, p.z) > 40 && !onBridge(p, 2.5);
   return BRIDGES.every((b) => dist(b, p) > 7);

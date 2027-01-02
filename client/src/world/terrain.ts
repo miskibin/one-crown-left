@@ -1,10 +1,11 @@
 import { lakeBridge } from './lakeBridge.ts';
+import { CRUST, CRUST_Y, EMBER_WATER, LAVA_GLSL, lavaBridge } from './volcano.ts';
 import { riverLantern, snag } from './landmarks.ts';
 import { landscape, turf } from './turf.ts';
 import { cliffShader, rockFace, strata } from './strata.ts';
 import { wearMap } from './wear.ts';
 import * as THREE from 'three';
-import { MAP, OPEN, alp, BRIDGES, H, W, MOUNDS, bank, biomeAt, crag, mound, onBridge } from '../../../shared/map.ts';
+import { CONE, onFord, MAP, OPEN, alp, BRIDGES, H, W, MOUNDS, bank, biomeAt, crag, mound, onBridge } from '../../../shared/map.ts';
 import { C, GROUND, Geo, U, VIS_GLSL, duskify, rng, solidMat } from './geo.ts';
 import { lift, noise, smooth } from '../../../shared/relief.ts';
 import { groundTexture } from './ground.ts';
@@ -26,7 +27,7 @@ function summit(p: P, a: number): number {
 export function height(x: number, z: number): number {
   const p = { x, z }; let y = lift(x, z);
   // Only steepen the crests inside the impassable footprint. Ramps, quarries and yards stay level.
-  if (OPEN && y > 3) {
+  if (OPEN && y > 3 && !(MAP === 'ember' && Math.hypot(x, z) < CONE.foot + 6)) {
     const rock = alp(p), crest = Math.max(0, rock - 3);
     if (MAP !== 'gorge') { if (rock > 3) { const seen = summit(p, rock); y += smooth(3, 8, rock) * (seen - rock); if (MAP === 'pass') y += Math.max(0, seen - 3) * .66 * (.78 + .5 * noise(x*.03,z*.03)) * smooth(3, 8, rock); } }
     else if (crest > 0) {
@@ -55,6 +56,12 @@ export function height(x: number, z: number): number {
     const bed = -1.25 + .44 * (d + .45 * (noise(x*.42, z*.39) - .5));
     return THREE.MathUtils.lerp(Math.max(-2.6, bed), y, smooth(.12, width, d));
   }
+  if (MAP === 'ember') {
+    // Level steps lead down to the fords, and the warm springs have a shallow rim of chalk.
+    const on = d < 6 && Math.abs(z) < 40 ? onFord(p, 5) : null;
+    if (on && d > -0.8) { const side = smooth(on.b.w / 2 + 4, on.b.w / 2, Math.abs(on.c)); y = THREE.MathUtils.lerp(y, THREE.MathUtils.lerp(CRUST_Y, y, smooth(-0.4, 5, d)), side); }
+    if (Math.abs(z) > 130 && d < 5) return THREE.MathUtils.lerp(Math.max(-2.6, -1.2 + 0.35 * d), y, smooth(0.1, 2.6, d));
+  }
   if (MAP === 'wells' && d < 6) {
     const width = 2.8 + 3.2 * noise(x*.09 + 18, z*.093);
     const edge = d + .2 + .75 * (noise(x*.34, z*.31) - .5);
@@ -66,12 +73,15 @@ export function height(x: number, z: number): number {
 /** Height a unit stands at, bridges included. */
 export function standY(x: number, z: number): number {
   const b = onBridge({ x, z }, 0.4);
+  if (!b && onFord({ x, z }, 0.6)) return Math.max(height(x, z), CRUST_Y);
   return b ? Math.max(height(x, z), 0.35 + 1.15 * (1 - (b.l / (b.b.len / 2 + 0.4)) ** 2)) : height(x, z);
 }
 
 /** Colour of the rock of a land. */
-export const cliffTone = () => new THREE.Color(MAP === 'bells' ? '#716d7b' : MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#a96143' : MAP === 'gorge' ? '#90604b' : MAP === 'pass' ? '#566d89' : MAP === 'fen' ? '#705049' : MAP === 'cherry' ? '#777685' : '#887467');
+export const cliffTone = () => new THREE.Color(MAP === 'ember' ? '#5b5054' : MAP === 'bells' ? '#716d7b' : MAP === 'eagles' ? '#647387' : MAP === 'wells' ? '#a96143' : MAP === 'gorge' ? '#90604b' : MAP === 'pass' ? '#566d89' : MAP === 'fen' ? '#705049' : MAP === 'cherry' ? '#777685' : '#887467');
 /** Grass of the open lands is no sheet of paper: a mottle of dry and lush blades, which fades with the distance. */
+/** The ground is the dearest thing to paint, so it comes after all that stands on it: what is hidden costs nothing then. Outlines behind houses are drawn from 1 on. */
+const LATE = 0.5;
 function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey(), land = MAP;
   mat.onBeforeCompile = (s, r) => {
@@ -80,8 +90,6 @@ function mottled(mat: THREE.MeshLambertMaterial, hasSnow: boolean) {
     s.uniforms.uHasSnow = { value: hasSnow };
     s.vertexShader = 'uniform bool uLandscape; varying vec4 vSlope; varying float vAlp;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', `
       #include <beginnormal_vertex>
-/** The ground is the dearest thing to paint, so it comes after all that stands on it: what is hidden costs nothing then. Outlines behind houses are drawn from 1 on. */
-const LATE = 0.5;
       vSlope = vec4(normal, 1.0 - aRock.y); vAlp = aRock.z * 42.5;`);
     s.uniforms.uWear = wearMap;
     s.uniforms.uLandscape = landscape;
@@ -145,6 +153,12 @@ const LATE = 0.5;
         ${land === 'fen' ? `
         float rust = smoothstep(.59,.87,gn(vW.xz*.14)+.15*erosion);
         paint = mix(paint, vec3(.21,.115,.05)*(.84+mot), rust*.34*(1.-smoothstep(-.4,.62,vW.y)));` : ''}
+        ${land === 'ember' ? `
+        // Ash over old flows, darker towards the lava, with rust where the gas comes out.
+        float ash = (1. - smoothstep(.02, .10, abs(paint.r - paint.g) + abs(paint.g - paint.b))) * close3, flows = gn(vW.xz * vec2(.16, .21) + 3.);
+        paint *= 1. + ash * (.5 * (flows - .5) + .3 * mot);
+        float cone = (1. - smoothstep(44., 56., length(vW.xz))) * smoothstep(.0, 3., vW.y);
+        paint = mix(paint, mix(vec3(.066, .052, .054), vec3(.155, .075, .050), smoothstep(16., 32., vW.y + 8. * (flows - .5) + 5. * mot)), cone * .85);` : ''}
         // Snow settles on ledges, earth climbs in sheltered pockets.
         vec3 hill = normalize(vSlope.xyz);
         float pitch = 1.0 - hill.y + scatter * 0.21, bank = (1.0 - smoothstep(-1.22, 0.01, vW.y)) * smoothstep(0.035, 0.16, 1.0 - hill.y);
@@ -188,6 +202,11 @@ const LATE = 0.5;
         float puddle = smoothstep(0.745, 0.88, patchNoise + mot * 0.12) * path * smoothstep(0.24, 0.83, uWet);
         paint = mix(paint, vec3(0.124, 0.143, 0.163) * (0.85 + grain * 0.3), puddle * 0.82);`)
       .replace('gl_FragColor.rgb = dusk(', `
+        ${land === 'ember' ? `
+        // The lava lights its banks and the inside of the crater, hardly by day and strongly at night.
+        float beside = exp(-pow(max(0., abs(vW.z) - 7.) / 11., 1.5)) * (1. - smoothstep(168., 190., abs(vW.x))) * smoothstep(1., -1.4, vW.y - 3.) + smoothstep(16., 9., length(vW.xz)) * smoothstep(20., 27., vW.y) * 1.2;
+        float flicker = .88 + .12 * sin(uTime * 1.7 + vW.x * .21) * sin(uTime * 1.1 - vW.x * .13);
+        gl_FragColor.rgb += (gl_FragColor.rgb * 3.4 + .09) * vec3(1.6, .42, .07) * beside * flicker * (.12 + .95 * uDusk);` : ''}
         gl_FragColor.rgb += (vec3(0.63, 0.26, 0.058) * marks.a * uDusk * uDusk
           + vec3(0.035, 0.042, 0.056) * puddle) * (1.0 - vRock);
         gl_FragColor.rgb = dusk(`);
@@ -320,15 +339,15 @@ function water() {
   // The open sea in large squares, as far as the eye reaches.
   { const X = GROUND.x, N = GROUND.n, S = GROUND.s, F = 1500, tile = (x0: number, x1: number, z0: number, z1: number) => { const nx = Math.ceil((x1 - x0) / 70), nz = Math.ceil((z1 - z0) / 70); for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = x0 + ((x1 - x0) * i) / nx, b = x0 + ((x1 - x0) * (i + 1)) / nx, c = z0 + ((z1 - z0) * j) / nz, e = z0 + ((z1 - z0) * (j + 1)) / nz; const { pos, bk, sea } = chunk(a, c, 420); for (const [x, z] of [[a, c], [a, e], [b, e], [a, c], [b, e], [b, c]]) { pos.push(x, 0, z); bk.push(-30); sea.push(1); } } }; tile(-F, F, -F, -N); tile(-F, F, S, F); tile(-F, -X, -N, S); tile(X, F, -N, S); }
   // Lakes and pools have no current: rounder ripples, slower, and few dabs of light.
-  const still = MAP === 'bells' || MAP === 'mire' || MAP === 'fen' || MAP === 'wells';
+  const still = MAP === 'bells' || MAP === 'mire' || MAP === 'fen' || MAP === 'wells' || MAP === 'ember';
   // Where the river splits around an island, a current drawn along one axis would cross the other arm.
   const split = MAP === 'cherry';
   const mat = new THREE.ShaderMaterial({
-    uniforms: { ...U, uLandscape: landscape }, blending: THREE.NoBlending,
+    uniforms: { ...U, ...CRUST, uLandscape: landscape }, blending: THREE.NoBlending,
     vertexShader: /* glsl */ `attribute float aBank, aSea; varying float vB, vS; varying vec3 vW; uniform float uTime;
       void main() { vec3 q = position; float u = 0.8 * q.x - 0.6 * q.z, v = 0.6 * q.x + 0.8 * q.z;
         q.y = -1.25 + sin(u * 0.35 + uTime * 0.9) * 0.05; vB = aBank; vS = aSea; vW = q; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); }`,
-    fragmentShader: /* glsl */ `varying float vB, vS; varying vec3 vW; uniform bool uLandscape; ${VIS_GLSL}
+    fragmentShader: /* glsl */ `varying float vB, vS; varying vec3 vW; uniform bool uLandscape; ${VIS_GLSL} ${MAP === 'ember' ? `uniform vec2 uCrust; ${LAVA_GLSL}` : ''}
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float ripple(vec2 q, float crisp) { return noise(q) * 0.58 + noise(q * vec2(1.9, 2.4) + 3.7) * 0.30 + (uLandscape ? noise(q * vec2(4.1, 5.6) + 1.3) * 0.17 * crisp : 0.0); }
@@ -421,7 +440,8 @@ function water() {
         float raft = noise(drift*.17)*.65 + hash(floor(drift))*.35;
         c *= mix(vec3(.59,1.15,.85),vec3(1.),vS);
         c = mix(c,vec3(.95,.49,.59)*(1.-.72*uDusk),(1.-smoothstep(.045,.126,petal))*smoothstep(.65,.81,raft)*(1.-vS)*crisp);` : ''}
-        vec3 cool = dusk(c, vW);
+        float own = 0.; ${MAP === 'ember' ? EMBER_WATER : ''}
+        vec3 cool = mix(dusk(c, vW), c, own);
         // Zero alpha tells the last pass where to draw reflections.
         gl_FragColor = vec4(cool, uPlain);
         #include <tonemapping_fragment>
@@ -464,7 +484,7 @@ function bridges() {
     }
   }
   for (const b of BRIDGES) g.at(b.x, 0, b.z, b.rot, () => {
-    if (MAP === 'bells') return lakeBridge(g, b);
+    if (MAP === 'bells') return lakeBridge(g, b); if (MAP === 'ember') return lavaBridge(g, b);
     const lacquer = MAP === 'cherry';
     const L = b.len + 0.8, n = Math.round(L / 1.25), m = Math.max(6, Math.round(L / 3.1)), y = (l: number) => 0.28 + 1.15 * (1 - (l / (L / 2)) ** 2);
     for (let i = 0; i < n; i++) {
@@ -484,7 +504,7 @@ function bridges() {
       const legs = Math.max(2, Math.round(L / 7)); for (let i = 0; i < legs; i++) { const l = legs === 2 ? (i ? 3.2 : -3.2) : -L / 2 + (L * (i + 1)) / (legs + 1); g.box(0.42, 3.6, 0.42, C.timberDark, s * (b.w / 2 - 0.4), -0.9, l); if (s > 0 && legs > 2) g.box(b.w - 0.6, 0.3, 0.3, C.timberDark, 0, y(l) - 0.3, l); }
     }
   });
-  const mat = MAP === 'bells' ? duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true }) : solidMat();
+  const mat = MAP === 'bells' || MAP === 'ember' ? duskify(new THREE.MeshLambertMaterial({ vertexColors: true }), { alive: true }) : solidMat();
   const m = new THREE.Mesh(g.build(), mat); m.castShadow = m.receiveShadow = true;
   return m;
 }

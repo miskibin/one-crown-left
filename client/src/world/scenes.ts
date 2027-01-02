@@ -183,6 +183,27 @@ function cairn(): Scene { const g = new Geo(461); for (let i = 0; i < 6; i++) g.
 /** What is left of a watchtower. */
 function ruin(): Scene { const g = new Geo(462), s = ['#8d8894', '#9f99a6', '#7a7582']; ring(14, (c, q, i, a) => { const h = [3.4, 3.8, 3, 2.2, 1.2, 0.5, 0, 0, 0.4, 1, 1.8, 2.6, 3.2, 3.6][i]; for (let y = 0; y < h; y += 0.6) g.box(1.05, 0.56, 0.6, s[(i + Math.round(y * 2)) % 3], c * 2.3, y + 0.25, q * 2.3, [0, -a + Math.PI / 2, 0], 0.09); }); for (let i = 0; i < 8; i++) g.box(0.6, 0.45, 0.5, s[i % 3], 1.2 + (i % 4) * 0.9, 0.15, 2.6 + (i % 3) * 0.7, [i * 0.4, i, 0]); g.lump(0.6, '#7d8a50', -1.2, 0.2, 0.6, 0.2, 1, 0.5); return { body: g }; }
 
+// ---------- the volcano ----------
+/** Basalt that has cooled into six-sided columns, broken off at different heights. */
+function basalt(): Scene {
+  const g = new Geo(651), tone = ['#4b4247', '#3f383d', '#574c51']; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+    const x = (i + (j & 1 ? 0.5 : 0)) * 0.98, z = j * 0.85, d = Math.hypot(x, z * 1.15); if (d > 2.7) continue; const n = Math.abs(i * 7 + j * 13) % 5, h = Math.max(0.3, 3.6 - d * 1.15 + (n - 2) * 0.35); g.cyl(0.54, 0.56, h + 0.4, 6, tone[n % 3], x, h / 2 - 0.2, z, undefined, 0.05); g.cyl(0.47, 0.53, 0.07, 6, '#7d7174', x, h + 0.02, z);
+  }
+  for (const [x, z, a] of [[2.9, 0.8, 0.4], [-2.7, 1.5, 1.9]]) g.cyl(0.45, 0.45, 1.5, 6, tone[1], x, 0.35, z, [Math.PI / 2, 0, a]); return { body: g };
+}
+/** A vent with a crust of sulphur, that glows deep inside. */
+function fumarole(): Scene {
+  const g = new Geo(652), l = new Geo(653); g.loft([[0, -0.2, 0, 1.7], [0.05, 0.5, 0, 1.15], [0, 1.05, 0.05, 0.75], [0, 1.2, 0, 0.6]], 9, '#5a4a44', undefined, 0.14); ring(9, (c, s, i) => g.lump(0.26 + (i % 3) * 0.1, i % 2 ? '#dcc04a' : '#c99f38', c * (0.72 + (i % 2) * 0.55), 1.05 - (i % 2) * 0.55, s * (0.72 + (i % 2) * 0.55), 0.2, 0, 0.6)); ring(8, (c, s, i) => g.lump(0.2, i % 2 ? '#e6cf62' : '#8f6f3a', c * 1.95, 0, s * 1.95, 0.2, 0, 0.5));
+  l.cyl(0.52, 0.52, 0.06, 9, '#ff6a1a', 0, 1.17, 0); l.lump(0.2, '#ffb040', 0.1, 1.2, 0.05, 0.2, 0, 0.4); return { body: g, lit: l };
+}
+/** Who lives beside lava needs no firewood: cracklings over a hot crack. */
+function grill(): Scene {
+  const g = new Geo(654), l = new Geo(655); for (let i = 0; i < 7; i++) { const x = -1.5 + i * 0.5, z = Math.sin(i * 1.7) * 0.16; l.box(0.62, 0.05, 0.26, i % 2 ? '#ff7a1c' : '#ff4f12', x, 0.03, z, [0, Math.sin(i * 2) * 0.4, 0]); for (const k of [-1, 1]) g.lump(0.26 + (i % 2) * 0.07, i % 2 ? '#4b4247' : '#3a3337', x, 0.02, z + k * 0.42, 0.2, 0, 0.6); }
+  for (const x of [-1.5, 1.5]) for (const k of [-1, 1]) g.cyl(0.04, 0.05, 1.5, 5, '#6a4b34', x, 0.65, k * 0.2, [k * -0.28, 0, 0]); g.cyl(0.035, 0.035, 3.5, 5, '#3a3338', 0, 1.18, 0, [0, 0, Math.PI / 2]);
+  for (let i = 0; i < 5; i++) { const x = -1 + i * 0.5; if (i % 2) g.loft([[x, 1.14, 0, 0.03], [x, 1, 0, 0.1], [x + 0.03, 0.72, 0, 0.1], [x, 0.58, 0, 0.03]], 6, '#a8482c'); else g.lump(0.17, '#c07a3c', x, 0.98, 0, 0.16, 1, 1.1); }
+  g.cyl(0.34, 0.37, 0.42, 9, '#7a563a', 2.1, 0.2, 0.9); g.cyl(0.3, 0.3, 0.04, 9, '#96704a', 2.1, 0.42, 0.9); g.cyl(0.22, 0.17, 0.05, 9, '#efe4cc', 2.1, 0.47, 0.9); g.lump(0.1, '#a8482c', 2.1, 0.52, 0.9, 0.1, 0); g.cyl(0.3, 0.33, 0.36, 9, '#6d4c34', -2.1, 0.17, 1); return { body: g, lit: l };
+}
+
 // ---------- the gorge ----------
 /** Rags on a rope: whoever crosses the height ties one more. */
 function rags(): Scene { const g = new Geo(463), c = ['#c8503c', '#e2b04a', '#4f8f9a', '#efe6d2', '#8a5a9a']; for (const k of [-1, 1]) { g.cyl(0.09, 0.13, 4.4, 6, '#6f5444', k * 3, 2, 0, [0, 0, k * -0.07]); for (let i = 0; i < 5; i++) g.lump(0.3 + (i % 3) * 0.08, ['#8d8894', '#a39dab'][i % 2], k * 3 + Math.cos(i * 1.3) * 0.4, 0.12, Math.sin(i * 1.3) * 0.4, 0.2, 0, 0.7); }
@@ -212,6 +233,7 @@ const SCENES: Partial<Record<MapId, Lot>> = {
   mire: [[stilts, 'swamp', 4, 3], [planks, 'swamp', 4, 2.6], [nets, 'swamp', 4, 2.4], [cauldron, 'swamp', 3, 2.2], [totem, 'swamp', 5, 1.2], [wisps, 'swamp', 14, 1.2], [nets, 'autumn', 3, 2.4], [wisps, 'autumn', 5, 1.2], [cairn, 'heath', 4, 1.2], [totem, 'heath', 2, 1.2], [toadstools, 'autumn', 3, 1.9]],
   market: [[theatre, 'blossom', 2, 2.9], [stall(0), 'blossom', 4, 2.8], [stall(1), 'blossom', 4, 2.8], [stall(2), 'blossom', 4, 2.8], [stall(3), 'blossom', 4, 2.8], [torii, 'blossom', 7, 3.2], [lamps, 'blossom', 14, 2.9], [crates, 'blossom', 9, 1.6], [sheaves, 'autumn', 6, 1.4], [rolls, 'autumn', 4, 2.4], [lamps, 'heath', 6, 2.9], [crates, 'heath', 3, 1.6]],
   wells: [[windTower, 'desert', 8, 3], [colossus, 'desert', 2, 4], [arch, 'desert', 4, 5], [hoodoo, 'desert', 12, 2.8], [burrow, 'desert', 7, 2.2], [obelisk, 'desert', 5, 2], [tent, 'desert', 6, 3.4], [ribs, 'desert', 3, 4], [shaduf, 'meadow', 5, 2.6], [dates, 'meadow', 4, 2], [tent, 'autumn', 3, 3.4], [hoodoo, 'autumn', 3, 2.8], [burrow, 'autumn', 3, 2.2], [hoodoo, 'heath', 3, 2.8], [ribs, 'heath', 1, 4]],
+  ember: [[basalt, 'heath', 13, 3.2], [fumarole, 'heath', 12, 2.2], [grill, 'heath', 4, 2.6], [ribs, 'heath', 3, 4], [cairn, 'heath', 4, 1.4], [kiln, 'autumn', 3, 3], [logs, 'autumn', 4, 2.8], [basalt, 'autumn', 4, 3.2], [toadstools, 'autumn', 3, 1.9], [blossomShrine, 'blossom', 2, 3], [lamps, 'blossom', 4, 2.9], [nest, 'meadow', 3, 1.8], [rolls, 'meadow', 3, 2.4]],
   bells: [[ruin, 'heath', 5, 3.6], [cairn, 'heath', 8, 1.8], [eyrie, 'heath', 3, 2.4], [logs, 'autumn', 5, 2.8], [toadstools, 'autumn', 8, 1.9], [sheaves, 'meadow', 5, 1.4], [nest, 'meadow', 4, 1.8]],
   eagles: [[eyrie, 'heath', 6, 2.4], [ruin, 'heath', 3, 3.6], [cairn, 'heath', 10, 1.8]],
   gorge: [[lookout, 'autumn', 3, 3], [lookout, 'heath', 3, 3], [eyrie, 'heath', 4, 2.4], [ruin, 'heath', 3, 3.6], [rags, 'heath', 6, 3.2], [cairn, 'heath', 8, 1.2], [kiln, 'autumn', 2, 3], [logs, 'autumn', 4, 2.8], [toadstools, 'autumn', 4, 1.9], [rolls, 'meadow', 3, 2.4], [cairn, 'meadow', 2, 1.2]],

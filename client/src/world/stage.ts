@@ -39,6 +39,7 @@ import { hermitage } from './hermitage.ts';
 import { countryside } from './countryside.ts';
 import { gardens, pastureSites } from './pastureSites.ts';
 import { sunkenCity } from './sunken.ts';
+import { Volcano } from './volcano.ts';
 import { cascade } from './cascade.ts';
 import { buildTerrain, height, standY } from './terrain.ts';
 
@@ -80,7 +81,7 @@ export class Stage {
   photo: { x: number; y: number; z: number; yaw: number; pitch: number; all: boolean } | null = null;
   clock = 0;
   lamps?: NightSources;
-  private city?: ReturnType<typeof sunkenCity>;
+  private city?: ReturnType<typeof sunkenCity>; private volcano?: Volcano;
   private fill: THREE.DirectionalLight; private skyColour = new THREE.Color();
   private sun = new THREE.DirectionalLight('#ffe0b4', 2.5); private hemi = new THREE.HemisphereLight('#cfe2ff', '#a39a72', 2.1); private post!: Post; private day = 0;
   private fading = false; private vis = new Float32Array(VW * VH); private visTex: THREE.DataTexture; private visGoal = new Float32Array(VW * VH);
@@ -117,6 +118,7 @@ export class Stage {
     this.outposts=new Outposts(); s.add(this.outposts.group);
     this.city = MAP === 'bells' ? sunkenCity() : undefined;
     if (this.city) s.add(this.city.root);
+    this.volcano = MAP === 'ember' ? new Volcano(height) : undefined; if (this.volcano) s.add(this.volcano.group);
     if(MAP==='eagles'){
       const falls=cascade(), twin=falls.clone();
       falls.position.x=-136;falls.rotation.y=Math.PI/4;
@@ -138,7 +140,7 @@ export class Stage {
     this.scenes = new Scenes({ dogs: this.dogs, woods: this.woods, fx: this.fx, breeze: this.breeze, fires: b.fires, clutter: details.footprints, standing: (i) => (this.stands?.hp(i) ?? 1) > 0, built: (p, r) => this.hooks.built(p, r), folk: () => this.folk, cursor: () => this.hooks.cursor(), knight: () => this.hooks.knight(), noise: (n, p) => this.hooks.noise(n, p) }); this.scenes.danger = (k) => this.danger(k);
   }
   /** The time of a stronghold match, by which the ship sails, or null. */
-  sail(time: number | null) { this.sea.clock = time; }
+  sail(time: number | null) { this.sea.clock = time; if (this.volcano) this.volcano.clock = time; }
   private sea!: Sea; private moths = new Butterflies(); private lush!: THREE.Group; wonders!: Wonders; fauna!: Fauna; dogs!: Dogs; life!: Life; birds!: Birds; breeze!: Breeze; scenes!: Scenes; traces!: Traces; /** What the background may ask a match. */ hooks: Hooks = { ...QUIET }; /** Do people fight in the picture? Then the background keeps still. */ brawl: () => boolean = () => false; danger: (hamlet: number) => boolean = () => false; private forts!: THREE.Object3D[][]; folk: Iterable<P> = [];
   /** Shows the additions of a castle up to its level. */
   setFort(side: Side, level: number) { this.forts[side]?.forEach((t, i) => { t.visible = i < level; }); }
@@ -303,6 +305,7 @@ export class Stage {
   update(dt: number, playing: boolean) {
     this.outposts.update(this.gameTime());
     if (!this.frozen) U.uTime.value += dt; this.clock += dt;
+    this.volcano?.update(dt);
     if (this.city) {
       const t = U.uTime.value;
       this.city.update(t, this.day);

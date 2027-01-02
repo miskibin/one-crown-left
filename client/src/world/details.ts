@@ -1,6 +1,6 @@
 import { villagePlots } from '../../../shared/plots.ts';
 import * as THREE from 'three';
-import { H, W, MAP, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, OUTCROPS, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
+import { fiery, H, W, MAP, BRIDGES, CASTLES, FIELDS, FORESTS, GRANARIES, HAMLETS, HOUSES, OPEN, OUTCROPS, ROCKS, RUINS, VILLAGE_R, WONDERS, bank, biomeAt, dist, roadDist } from '../../../shared/map.ts';
 import { crate } from './scenes.ts';
 import { blocked } from '../../../shared/path.ts';
 import type { P } from '../../../shared/types.ts';
@@ -207,7 +207,7 @@ export function buildDetails() {
 
   // Moored rowboats floating cleanly in shallow river water parallel to the bank, with mooring posts on shore.
   const bg = new Geo(130), boats: P[] = [];
-  BRIDGES.slice(-8).forEach((b) => {
+  if (MAP !== 'ember') BRIDGES.slice(-8).forEach((b) => {
     for (let k = 0; k < 120; k++) {
       const a = r() * 6.283, d = 9.5 + r() * 11, p = { x: b.x + Math.cos(a) * d, z: b.z + Math.sin(a) * d };
       const q = bank(p);
@@ -247,7 +247,7 @@ export function buildDetails() {
 
   // Water lilies sitting on the water surface near the banks (clear of boats).
   const pad = new Geo(120); pad.cyl(0.5, 0.5, 0.05, 9, '#6fa05a', 0, 0, 0, undefined, 0.1); pad.cyl(0.32, 0.32, 0.05, 8, '#82b066', 0.72, 0, 0.35, undefined, 0.1); for (let i = 0; i < 6; i++) pad.cone(0.09, 0.32, 4, i % 2 ? '#f7dbe4' : '#ffffff', Math.cos(i * 1.047) * 0.12, 0.15, Math.sin(i * 1.047) * 0.12, [Math.sin(i * 1.047) * 0.6, 0, -Math.cos(i * 1.047) * 0.6]); pad.ball(0.07, '#f0c040', 0, 0.16, 0);
-  const at: P[] = []; for (let i = 0; i < 9000 && at.length < 120; i++) { const p = { x: (r() - 0.5) * (W - 10), z: (r() - 0.5) * (H - 10) }, b = bank(p); if (b < -0.9 && b > -2.2 && !['snow', 'desert'].includes(biomeAt(p)) && BRIDGES.every((q) => dist(q, p) > 8) && boats.every((q) => dist(q, p) > 3.6)) { at.push(p); for (let k = 0; k < 3; k++) { const q = { x: p.x + (r() - 0.5) * 3, z: p.z + (r() - 0.5) * 3 }; if (bank(q) < -0.7 && boats.every((bt) => dist(bt, q) > 3.6)) at.push(q); } } }
+  const at: P[] = []; for (let i = 0; i < 9000 && at.length < 120; i++) { const p = { x: (r() - 0.5) * (W - 10), z: (r() - 0.5) * (H - 10) }, b = bank(p); if (b < -0.9 && b > -2.2 && !fiery(p) && !['snow', 'desert'].includes(biomeAt(p)) && BRIDGES.every((q) => dist(q, p) > 8) && boats.every((q) => dist(q, p) > 3.6)) { at.push(p); for (let k = 0; k < 3; k++) { const q = { x: p.x + (r() - 0.5) * 3, z: p.z + (r() - 0.5) * 3 }; if (bank(q) < -0.7 && boats.every((bt) => dist(bt, q) > 3.6)) at.push(q); } } }
   const lily = new THREE.InstancedMesh(pad.build(), duskify(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), at.length), o = new THREE.Object3D(); at.forEach((p, i) => { o.position.set(p.x, WATER + 0.04, p.z); o.rotation.y = r() * 6.28; o.scale.setScalar(0.7 + r() * 0.7); o.updateMatrix(); lily.setMatrixAt(i, o.matrix); }); lily.computeBoundingSphere(); group.add(lily);
   return { group, footprints, yards };
 }

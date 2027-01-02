@@ -6,7 +6,7 @@ import { tr } from './lang.ts';
 import { CFG } from '../../shared/config.ts';
 import { VillagePanel, upgrades } from './development.ts';
 import { extensionCost, isShop, populationCap, roomFor, wallScale } from '../../shared/siege.ts';
-import { CASTLES, FIELDS, FORESTS, ROCKS, ORES, dist, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
+import { FORDS, CASTLES, FIELDS, FORESTS, ROCKS, ORES, dist, H, HAMLETS, SHRINES, W } from '../../shared/map.ts';
 import { YARD_SECTIONS, EQUIPMENT, shortfall, type Bag } from '../../shared/types.ts';
 import type { Goods, P, Road, Role, SitePlan, Snapshot, Stock } from '../../shared/types.ts';
 import { btn, el } from './dom.ts';
@@ -17,6 +17,7 @@ import { roadKey } from './roads.ts';
 import { Forge, roadIcon, deficitRow, showDeficit, missingLabel, TIPS, nameOf, price, recipe, type Place } from './forge.ts';
 import { Parley } from './parley.ts';
 import { TrialPanel, waiting } from './trial.ts';
+import { crust } from '../../shared/ember.ts';
 import { sailing, shipAt } from '../../shared/ship.ts';
 import { drawHut, drawKeep, drawValley } from './minimap.ts';
 import * as T from './text.ts';
@@ -377,6 +378,12 @@ export class Hud {
     if (g.kingSeen && s.time - g.kingSeen.time < 60) { const q = g.kingSeen.at; x.strokeStyle = '#ffd15c'; x.lineWidth = 4; x.beginPath(); x.arc(X(q.x), Z(q.z), 15 + Math.sin(now / 200) * 3, 0, 7); x.stroke(); }
     if (g.siege) {
       for (const q of g.bells) if (s.time - q.time < CFG.siege.ship.mark) { x.strokeStyle = uiOf(q.side); x.lineWidth = 4; x.beginPath(); x.arc(X(q.x), Z(q.z), 15 + Math.sin(now / 200) * 3, 0, 7); x.stroke(); x.fillStyle = '#ffd15c'; x.beginPath(); x.arc(X(q.x), Z(q.z), 6, 0, 7); x.fill(); }
+      // A ford over the lava: a light deck while it holds, and bars that fill up until it is firm again.
+      FORDS.forEach((f, i) => {
+        const c = crust(i, s.time), a = X(f.x), b = Z(f.z), w = X(f.x + f.w / 2) - a, h = Z(f.z + f.len / 2) - b, pale = c.open && !(c.cracks && Math.floor(now / 250) % 2);
+        x.fillStyle = pale ? '#e9dccb' : '#3b2024'; x.strokeStyle = '#17142a'; x.lineWidth = 3; x.beginPath(); x.rect(a - w, b - h, 2 * w, 2 * h); x.fill(); x.stroke();
+        if (!c.open) { const k = Math.max(0, 1 - c.left / CFG.siege.crust.rest); x.fillStyle = '#e9dccb'; x.fillRect(a - w, b + h - 2 * h * k, 2 * w, 2 * h * k); }
+      });
       // The ship sails beyond the edge of the map, so it is drawn along the rim. At anchor it matters to nobody.
       if (sailing(s.time)) {
       const q = shipAt(s.time), a = Math.max(24, Math.min(this.map.width - 24, X(q.x))), b = Math.max(26, Math.min(this.map.height - 20, Z(q.z)));

@@ -2,7 +2,7 @@ import { uploadPrefix } from './upload.ts';
 import { fireBatch } from './fire.ts';
 import { nightfall } from './turf.ts';
 import * as THREE from 'three';
-import { FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
+import { fiery, FORESTS, H, HOMES, W, bank, biomeAt, forestAt } from '../../../shared/map.ts';
 import { blocked } from '../../../shared/path.ts';
 import { WATER } from './details.ts';
 import type { P, Print, Side } from '../../../shared/types.ts';
@@ -75,7 +75,7 @@ export class Effects {
     this.arrows.frustumCulled = false; this.arrows.renderOrder = 8; this.arrows.count = 0; this.group.add(this.arrows);
     // Fireflies: small swarms over the meadows and along the water, at night only.
     const n = 720, fp = new Float32Array(n * 3), fs = new Float32Array(n);
-    const wet: { x: number; z: number }[] = [], dry: typeof wet = []; for (let i = 0; i < 9000 && (wet.length < 26 || dry.length < 34); i++) { const p = { x: (r() - 0.5) * (W - 30), z: (r() - 0.5) * (H - 30) }, b = bank(p), land = biomeAt(p); if (land === 'snow' || land === 'desert') continue; if (b < 1 && b > -4.5) { if (wet.length < 26) wet.push(p); } else if (b > 4 && forestAt(p) < 0 && !blocked(p) && dry.length < 34) dry.push(p); }
+    const wet: { x: number; z: number }[] = [], dry: typeof wet = []; for (let i = 0; i < 9000 && (wet.length < 26 || dry.length < 34); i++) { const p = { x: (r() - 0.5) * (W - 30), z: (r() - 0.5) * (H - 30) }, b = bank(p), land = biomeAt(p); if (land === 'snow' || land === 'desert') continue; if (fiery(p)) continue; if (b < 1 && b > -4.5) { if (wet.length < 26) wet.push(p); } else if (b > 4 && forestAt(p) < 0 && !blocked(p) && dry.length < 34) dry.push(p); }
     const pools = [...wet, ...dry]; for (let i = 0; i < n; i++) { const f = pools[i % pools.length] ?? HOMES[0], a = r() * 6.28, q = 7 * Math.sqrt(r()), x = f.x + Math.cos(a) * q, z = f.z + Math.sin(a) * q; fp.set([x, Math.max(WATER, height(x, z)) + 0.6 + r() * 2.2, z], i * 3); fs[i] = r() * 50; }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aS', new THREE.BufferAttribute(fs, 1));
     const flies = new THREE.Points(fg, new THREE.ShaderMaterial({
