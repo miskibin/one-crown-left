@@ -196,7 +196,7 @@ export class Hud {
       this.goalText.dataset.t = text;
       this.goalText.textContent = g.siege ? text.replace(/ \([^ ]\)/, '') : text;
       this.goalWhy.textContent = why;
-      this.goalIcon.innerHTML = ICON[shop?.kind ?? a.icon];
+      const icon = shop?.kind ?? a.icon; this.goalIcon.innerHTML = icon === 'road' ? roadIcon(false) : ICON[icon];
       this.goal.classList.remove('new'); void this.goal.offsetWidth; this.goal.classList.add('new');
     }
     this.goal.classList.toggle('urgent', !!a.urgent); this.goal.hidden = !this.tutorial.hidden;

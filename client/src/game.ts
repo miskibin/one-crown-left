@@ -15,7 +15,7 @@ import type { Rival } from './rival.ts';
 import { Steward } from './remarks.ts';
 import { lackLine, speakerRole, type Line } from './voices.ts';
 import * as THREE from 'three';
-import { plan, recruitmentHint } from './counsel.ts';
+import { Patience, ideas, recruitmentHint } from './counsel.ts';
 import { depositAt } from './deposit.ts';
 import { tr } from './lang.ts';
 import { earshot } from './workshops.ts';
@@ -84,7 +84,7 @@ interface Actor { fig: Figure | Beast | Ram | Dachshund | Rider; buf: { t: numbe
 const WOUND = { gather: 900, stay: 800, most: 8, few: 4, fray: 14, apart: 3.5 };
 const DELAY = 0.14, s0 = (t: number) => t.toFixed(1);
 /** What to do next, in one sentence, with a place to look at. */
-export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone' | 'barn' | 'depot'; text: string; /** What stands in the way right now, in place of the usual reason. */ why?: string; at: P | null; pick?: number[]; urgent?: boolean }
+export interface Advice { icon: 'king' | 'archer' | 'food' | 'wood' | 'flag' | 'eye' | 'knight' | 'peasant' | 'shield' | 'tower' | 'fight' | 'chest' | 'fort' | 'might' | 'barracks' | 'cottage' | 'wall' | 'gate' | 'ram' | 'hut' | 'playground' | 'farm' | 'quarry' | 'mill' | 'bakery' | 'shaft' | 'smithy' | 'stone' | 'barn' | 'depot' | 'road'; text: string; /** What stands in the way right now, or the reason in this very town, in place of the usual one. */ why?: string; /** Is something missing for it right now? */ short?: boolean; /** A road ready to be laid. */ lay?: Road[]; at: P | null; pick?: number[]; urgent?: boolean }
 export const FIGHTERS: Role[] = ['knight', 'templar', 'rider', 'spear', 'thief', 'witch', 'bomber', 'archer'];
 
 const surface = (p: P): Surface => (onBridge(p) ? 'wood' : anyCastle(p) ? 'stone' : roadDist(p) < 2 ? 'dirt' : bank(p) < 1.6 ? 'mud' : 'grass');
@@ -778,13 +778,19 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     if (men.length < 6) return { icon: 'knight', text: tr('Zbierz sześciu wojowników'), at: null };
     return { icon: 'eye', text: tr('Szukaj wrogiego władcy'), at: HAMLETS[HOME_HAMLET[foes[0]]], pick: ids(men.filter((u) => !u.guard)) };
   }
+  private patience = new Patience(); private thought = { at: -1, side: -1, all: [] as Advice[] };
+  /** Looking over the whole town takes a moment, and several panels ask for the same advice. */
+  private ideas(s: Snapshot, foe: Side) {
+    const at = Math.floor(s.time * 2), t = this.thought; if (t.at !== at || t.side !== foe || !t.all.length) this.thought = { at, side: foe, all: ideas(s, (o) => this.friend(o), HOMES[foe]) };
+    return this.thought.all;
+  }
   /** The same for the stronghold mode. */
   private counsel(): Advice {
     const s = this.snap!, us = s.units, king = us.find((u) => u.role === 'king'), men = us.filter((u) => FIGHTERS.includes(u.role)), ids = (q: MyUnit[]) => q.map((u) => u.id), home = HOMES[s.side];
     if (king && s.time - this.kingHurt < 6) return { icon: 'king', text: (this.queen ? tr('Ratuj królową!') : tr('Ratuj króla!')), at: king, pick: ids(men), urgent: true };
     const fight = this.battle(); if (fight && fight.share < 0.35 && dist(fight.at, home) > 50) return { icon: 'shield', text: tr('Przegrywasz. Odwrót (R)'), at: fight.at, urgent: true };
     const raid = s.foes.filter((f) => f.role !== 'peasant' && f.role !== 'dog' && !isBeast(f.role) && dist(f, home) < 62); if (raid.length > 1) return { icon: 'fight', text: tr('Wróg pod zamkiem!'), at: raid[0], pick: ids(men), urgent: true };
-    const foe = this.rivals()[0], next = plan(s, (o) => this.friend(o), HOMES[foe ?? s.side]);
+    const foe = this.rivals()[0], next = this.patience.pick(this.ideas(s, foe ?? s.side), s.time);
     const trial = s.deed && foe !== undefined ? trialAdvice(s, s.deed, next, ids(men.filter((u) => !u.guard)), (o) => this.friend(o), foe) : null; if (trial) return trial;
     // With friends only there is no castle to storm.
     return foe === undefined && next.at === HOMES[s.side] ? { icon: 'eye', text: tr('Buduj w spokoju, wrogów tu nie ma'), at: null } : next;
@@ -801,6 +807,8 @@ for (const t of s.towers) if (t.built > 0 && t.built < 1 && this.near(t) > 0.2 &
     // Advice to build puts the building in hand at once.
     if (this.siege && a.icon in S.cost && this.placing !== a.icon) this.quick(a.icon as Place);
     if (this.siege && a.icon === 'fort') return this.toFort(); if (this.siege && ['knight', 'archer', 'ram'].includes(a.icon)) this.hud.showArmy();
+    // A road is laid where the advisor has measured it.
+    if (a.lay && !this.placing) for (const r of a.lay) this.send({ t: 'road', ...r });
     if (a.at) this.stage.look(a.at.x, a.at.z, Math.min(this.stage.goal.d, 90)); if (a.pick?.length) { this.selected = new Set(a.pick); this.refresh(); }
   }
   /** Named places and passing numbers, drawn over the valley. */

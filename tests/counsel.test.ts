@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { enclosed, plan, recruitmentHint } from '../client/src/counsel.ts';
+import { PATIENCE, Patience, enclosed, ideas, plan, recruitmentHint } from '../client/src/counsel.ts';
 import { DENIED } from '../client/src/text.ts';
 import { CFG } from '../shared/config.ts';
 import { CASTLES, useMap } from '../shared/map.ts';
@@ -79,4 +79,42 @@ test('village and assault advice never retask sentries, patrols or troops on the
   const assault = t.ask({ units, queue });
   assert.equal(assault.icon, 'fight');
   assert.deepEqual(assault.pick, [soldier.id, 106]);
+});
+
+test('a long walk calls for a road that can be laid at once, and only once', () => {
+  const t = town('wall', 'tower', 'tower'), far = t.s.units.find((u) => u.role === 'shaft')!, depot = t.s.units.find((u) => u.role === 'depot')!;
+  Object.assign(far, { x: C.x + 45, z: C.z + 32 }); t.s.stock[0].bread = 100;
+  const look = () => { const v = t.s.view(0); v.hamlets = v.hamlets.map((h) => ({ ...h, owner: 0 as const })); v.limit = 99; v.free = 2; for (const q of v.towers) if (q.kind === 'shaft') { q.crew = [2, 2]; q.lack = undefined; q.shift = { seconds: 60, work: 20, travel: 75, output: 9 }; } else if (q.crew) q.crew = [q.crew[1], q.crew[1]]; return v; };
+  const ask = () => ideas(look(), (o) => o === 0, CASTLES[1]), a = ask().find((q) => q.icon === 'road');
+  assert.ok(a?.lay?.length, 'no road advised'); assert.match(a.text, /Kopalnia.*Skład/); assert.match(a.why!, /75%/);
+  // It comes before walls and the army.
+  assert.ok(ask().findIndex((q) => q.icon === 'road') < ask().findIndex((q) => q.icon === 'knight'));
+  for (const r of a.lay) t.s.order(0, { t: 'road', ...r });
+  const laid = t.s.view(0).roads!; assert.equal(laid.length, a.lay.length);
+  assert.ok(laid.every((r) => Math.hypot(r.x - depot.x, r.z - depot.z) < 80)); assert.ok(!ask().some((q) => q.icon === 'road' && /Kopalnia/.test(q.text)));
+});
+
+test('the advisor looks at what piles up and at what a workshop waits for', () => {
+  const t = town(), st = t.s.stock[0], crews = (v: Snapshot) => v.towers.map((q) => (q.crew ? { ...q, crew: [q.crew[1], q.crew[1]] as [number, number], lack: undefined } : q)), ask = () => { const v = t.s.view(0); return t.ask({ towers: crews(v), free: 2 }); };
+  Object.assign(st, { bread: 0, flour: 60 }); assert.equal(ask().icon, 'bakery'); assert.match(ask().why!, /60/);
+  Object.assign(st, { flour: 0, food: 300 }); assert.equal(ask().icon, 'mill');
+  Object.assign(st, { flour: 0, food: 30 }); assert.equal(ask().icon, 'farm');
+  // Iron without a smith is a reason of its own, before any wall.
+  const s = town(); s.s.units.find((u) => u.role === 'smithy')!.alive = false; s.s.stock[0].iron = 20; assert.equal(s.ask().icon, 'smithy'); assert.match(s.ask().why!, /20/);
+});
+
+test('rivals on the way call for soldiers before workshops', () => {
+  const t = town(), v = t.s.view(0), rider = (id: number) => ({ id: `f${id}`, x: C.x + 90, z: C.z + id, role: 'knight', side: 1, hp: 1, mode: 'walk' });
+  const foes = [1, 2, 3, 4, 5, 6].map(rider) as unknown as Snapshot['foes'];
+  t.s.units.filter((u) => u.role === 'quarry').forEach((u) => (u.alive = false));
+  assert.equal(t.ask({ units: v.units.filter((u) => u.role === 'king') }).icon, 'quarry');
+  const a = t.ask({ foes, units: v.units.filter((u) => u.role === 'king'), free: 3 }); assert.equal(a.icon, 'knight'); assert.match(a.why!, /90 m/);
+});
+
+test('advice that nobody follows makes room for the next one', () => {
+  const t = town(), all = () => ideas({ ...t.s.view(0), limit: 99, hamlets: t.s.view(0).hamlets.map((h) => ({ ...h, owner: 0 as const })) }, (o) => o === 0, CASTLES[1]), p = new Patience();
+  assert.equal(p.pick(all(), 100).icon, 'wall'); assert.equal(p.pick(all(), 101 + PATIENCE.shown).icon, 'wall');
+  assert.notEqual(p.pick(all(), 102 + PATIENCE.shown).icon, 'wall'); assert.equal(p.pick(all(), 103 + PATIENCE.shown + PATIENCE.quiet).icon, 'wall');
+  // A house nobody can do without is asked for again and again.
+  const young = new Siege(5, S.start), q = new Patience(); for (let time = 0; time < 400; time += 10) assert.equal(q.pick(ideas(young.view(0), (o) => o === 0, CASTLES[1]), time).icon, 'barn');
 });
