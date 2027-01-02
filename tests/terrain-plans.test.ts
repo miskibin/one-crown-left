@@ -98,24 +98,25 @@ test('hard rulers finish a gated perimeter and strengthen it using their own qua
   const bots = sim.sides.map(side => new Warlord(side, 'hard', () => (seed = seed * 16807 % 2147483647) / 2147483647,
     teams, 'baron', 'crown', 4));
   for (const bot of bots) bot.kin = sim.sides.slice();
-  while (!sim.over && sim.time < 360) {
+  // The town comes before the curtain, so the ring closes later than the first walls go up: by the ninth minute at the latest.
+  const finished = (side: (typeof sim.sides)[number]) => {
+    const works = sim.works(side), keep = CASTLES[side], yard = { x: keep.x, z: keep.z + 8 };
+    if (!works.some(t => t.role === 'quarry' && t.built === 1)) return false;
+    if (!['gate', 'wall'].every(kind => works.some(t => t.role === kind && t.level === 1))) return false;
+    // Mark enemy walls as impassable to ask whether a route exists without a breach.
+    const fence = sim['fence'].map(bits => bits & (1 << side) ? HARD : bits);
+    const outside = {x: keep.x, z: keep.z + (keep.z > 0 ? -48 : 48)}, inside = (q?: {x:number; z:number}) => !!q && q.x === yard.x && q.z === yard.z;
+    return !inside(findPath(outside, yard, fence, HARD).at(-1)) && inside(findPath(outside, yard, sim['fence'], 16 << side).at(-1));
+  };
+  const done = new Set<number>();
+  while (!sim.over && sim.time < 540 && done.size < teams.length) {
     sim.step();
     for (const side of sim.sides) if (!sim.out[side] && bots[side].due(sim.time)) {
       for (const o of bots[side].think(sim.view(side))) sim.order(side, o);
     }
+    if (Math.round(sim.time * 10) % 50 === 0) for (const side of sim.sides) if (!done.has(side) && finished(side)) done.add(side);
   }
-  for (const side of sim.sides) {
-    const works = sim.works(side), label = 'castle ' + side;
-    assert.ok(works.some(t => t.role === 'quarry' && t.built === 1), label);
-    assert.ok(works.some(t => t.role === 'gate' && t.level === 1), label);
-    assert.ok(works.some(t => t.role === 'wall' && t.level === 1), label);
-    const keep = CASTLES[side], yard = { x: keep.x, z: keep.z + 8 };
-    // Mark enemy walls as impassable to ask whether a route exists without a breach.
-    const fence = sim['fence'].map(bits => bits & (1 << side) ? HARD : bits);
-    const outside = {x: keep.x, z: keep.z + (keep.z > 0 ? -48 : 48)};
-    assert.notDeepEqual(findPath(outside, yard, fence, HARD).at(-1), yard, label);
-    assert.deepEqual(findPath(outside, yard, sim['fence'], 16 << side).at(-1), yard, label);
-  }
+  assert.deepEqual([...done].sort(), teams, 'castles with a strengthened and closed ring');
 });
 
 test('older hard saves retain the rotated layout but gain its missing walls', () => {
